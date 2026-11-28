@@ -1,0 +1,16 @@
+# API key — never commit this
+.env
+
+# Generated output
+ads/
+*.mp4
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
