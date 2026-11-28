@@ -61,6 +61,15 @@
   .dl-main{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:12px;font-weight:800}
   .stats{display:none;margin-top:12px;font-size:13px;color:var(--muted);background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   details{margin-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .req{font-size:11px;color:var(--accent);font-weight:600;margin-left:4px}
+  .fill{width:100%;margin-top:16px;background:linear-gradient(90deg,#2a2510,#1d1d24);color:var(--accent);border:1px solid #4a4220;font-size:15px}
+  .fill:hover{border-color:var(--accent)}
+  .center{text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{background:#1f1f27;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:500;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  input.flash{animation:flash .6s}
+  @keyframes flash{0%{background:#3a3412}100%{background:#0f0f13}}
   footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
   .pill{display:inline-block;background:#22222a;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
 </style>
@@ -77,26 +86,50 @@
       <h2><span class="num">1</span> Your product photo</h2>
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload product photo">
         <img id="thumb" alt="Product preview">
-        <div><b>Drop a photo here</b> or click to choose<div class="hint">JPG, PNG or WEBP. Product centered, plain background works best.</div></div>
+        <div><b>Drop a photo here</b> or click to choose<div class="hint">Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.</div></div>
       </div>
-      <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <input type="file" id="file" accept="image/*" hidden>
     </div>
 
     <div class="card">
       <h2><span class="num">2</span> Describe it</h2>
       <div class="row">
-        <div><label for="product"><b>Product name</b></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
-        <div><label for="cta"><b>Button text</b></label><input id="cta" value="Shop now" maxlength="24"></div>
+        <div><label for="product"><b>Product name</b> <span class="req">required</span></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
+        <div><label for="category"><b>What kind of product?</b></label>
+          <select id="category">
+            <option value="auto">Not sure? We'll guess from the name</option>
+            <option value="gaming">Gaming / desk setup</option>
+            <option value="beauty">Beauty / skincare</option>
+            <option value="food">Food / drink</option>
+            <option value="fitness">Fitness / sports</option>
+            <option value="fashion">Clothing / shoes / accessories</option>
+            <option value="home">Home / kitchen</option>
+            <option value="tech">Tech / gadgets</option>
+            <option value="pets">Pets</option>
+            <option value="kids">Kids / toys</option>
+            <option value="other">Something else</option>
+          </select></div>
       </div>
-      <label for="problem"><b>Hook</b>: the customer's problem</label>
+      <button type="button" class="fill" id="fill">✨ Fill it in for me</button>
+      <div class="hint center">Writes the hook, benefit, and motion for you. Click again for a different version. Edit anything you want after.</div>
+
+      <label for="problem"><b>Hook</b>: the problem your customer has</label>
       <input id="problem" placeholder="Is your coffee *bitter* every morning?" maxlength="60">
-      <label for="benefit"><b>Main benefit</b></label>
+      <div class="chips" data-for="problem"></div>
+
+      <label for="benefit"><b>Main benefit</b>: why your product fixes it</label>
       <input id="benefit" placeholder="Smooth coffee, *zero* bitterness" maxlength="60">
+      <div class="chips" data-for="benefit"></div>
+
       <div class="row">
-        <div><label for="proof">Proof line (must be true)</label><input id="proof" placeholder="Rated *4.8* by 2,000 buyers" maxlength="60"></div>
-        <div><label for="offer">Offer (optional)</label><input id="offer" placeholder="20% off this week" maxlength="40"></div>
+        <div><label for="offer">Offer (optional)</label><input id="offer" placeholder="20% off this week" maxlength="40">
+          <div class="chips" data-for="offer"></div></div>
+        <div><label for="cta">Button text</label><input id="cta" value="Shop now" maxlength="24">
+          <div class="chips" data-for="cta"></div></div>
       </div>
-      <div class="hint">Put *stars* around words to highlight them in yellow. Numbers are highlighted automatically.</div>
+      <label for="proof">Proof line (optional, must be true)</label>
+      <input id="proof" placeholder="e.g. a real rating, review count, or fact about the product" maxlength="60">
+      <div class="hint">Tip: put *stars* around a word to make it <span style="color:var(--accent);font-weight:700">yellow</span>. Numbers turn yellow automatically. The preview on the right updates as you type. Only use offers and proof that are real.</div>
       <details>
         <summary>Motion settings</summary>
         <label for="action">How should the product move? (optional)</label>
@@ -204,18 +237,27 @@ drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.
 $("file").onchange = (e) => e.target.files[0] && loadPhoto(e.target.files[0]);
 
 async function loadPhoto(file) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setStatus("Please use a JPG, PNG or WEBP photo.", true);
-  const img = await loadImage(URL.createObjectURL(file));
+  if (file.type && !file.type.startsWith("image/")) return setStatus("That file isn't a picture. Please choose a photo.", true);
+  let img;
+  try { img = await loadImage(URL.createObjectURL(file)); }
+  catch {
+    return setStatus(/hei[cf]/i.test(file.type + file.name)
+      ? "This browser can't open iPhone HEIC photos. Take a screenshot of the photo, or set your iPhone camera to 'Most Compatible' (Settings → Camera → Formats), then try again."
+      : "Couldn't open that picture. Try saving it as a JPG or taking a screenshot of it.", true);
+  }
   // shrink to max 1536px and re-encode as JPEG so the upload stays small
   const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement("canvas");
   c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);   // transparent PNGs get a white background
+  g.drawImage(img, 0, 0, c.width, c.height);
   const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
   const url = URL.createObjectURL(blob);
   photo = { blob, url, img: await loadImage(url) };
   $("thumb").src = url; drop.classList.add("has");
   setStatus("");
+  preview("problem");
 }
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -223,6 +265,119 @@ function loadImage(src) {
 function blobToBase64(blob) {
   return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
 }
+
+// ------------------------------------------------------------ easy fill-in
+const COPY = {
+  gaming:  { hooks: ["Back *sore* after gaming?", "Still losing in an *uncomfortable* setup?", "Your setup deserves *better*."],
+             benefits: ["Comfy for *8-hour* sessions", "Built for *long* gaming nights", "Level up your *whole* setup"],
+             action: "the product slowly rotates to show it from every angle" },
+  beauty:  { hooks: ["Tired of *dull* skin?", "Your routine is missing *this*.", "Skin feeling *dry* all day?"],
+             benefits: ["*Glowing* skin in days", "Gentle enough for *every* day", "Hydration that *lasts*"],
+             action: "soft light glides across the product as it turns slowly" },
+  food:    { hooks: ["Hungry for something *better*?", "Snack time just got *upgraded*.", "Bored of the *same* old taste?"],
+             benefits: ["Real ingredients, *real* flavor", "Your new *favorite* treat", "Made *fresh*, tastes amazing"],
+             action: "the product rotates slowly with fresh, appetizing lighting" },
+  fitness: { hooks: ["Workouts feel *harder* than they should?", "Ready to *crush* your goals?", "Stop *skipping* leg day."],
+             benefits: ["Train *harder*, recover *faster*", "Built for *every* workout", "Gear that keeps up with *you*"],
+             action: "the product spins with energetic, dynamic lighting" },
+  fashion: { hooks: ["Nothing to *wear* again?", "Your closet is missing *this*.", "Want to *stand out*?"],
+             benefits: ["Style you'll wear *every* day", "Comfort *and* style", "The piece that goes with *everything*"],
+             action: "the product turns slowly like on a display stand" },
+  home:    { hooks: ["Still doing it the *hard* way?", "Your home is missing *this*.", "Make every day *easier*."],
+             benefits: ["Saves you time *every* day", "Looks great in *any* room", "Small upgrade, *big* difference"],
+             action: "warm sunlight moves across the product as the camera glides closer" },
+  tech:    { hooks: ["Still using *old* tech?", "This *changes* everything.", "Your desk needs *this*."],
+             benefits: ["Faster, *smarter*, easier", "Tech that just *works*", "Upgrade your *daily* routine"],
+             action: "the product rotates with sleek, futuristic lighting" },
+  pets:    { hooks: ["Is your pet *bored*?", "Your pet deserves the *best*.", "Tired of *chewed-up* toys?"],
+             benefits: ["Pets *love* it", "Made for *happy* pets", "Built to *last*"],
+             action: "the product turns slowly in a cozy home setting" },
+  kids:    { hooks: ["Kids *bored* already?", "Screen time, but *smarter*.", "The toy they'll *actually* use."],
+             benefits: ["Hours of *fun*", "Fun *and* learning", "Kid-tested, *parent*-approved"],
+             action: "the product spins playfully with bright, colorful lighting" },
+  other:   { hooks: ["You *need* to see this.", "Still looking for the *right* one?", "Stop *scrolling*. Meet {p}."],
+             benefits: ["{p}: quality you can *feel*", "Made to make life *easier*", "Your new *favorite* thing"],
+             action: "the product slowly rotates to show it from every angle" },
+};
+const OFFERS = ["Free shipping", "20% off this week", "Limited stock", "New arrival"];
+const CTAS = ["Shop now", "Order today", "Get yours", "Learn more"];
+let fillTurn = 0;
+
+const GUESS = {
+  gaming: /gam|chair|desk|keyboard|mouse|headset|controller|console|monitor|rgb/i,
+  beauty: /serum|cream|skin|lotion|lip|makeup|mascara|perfume|cologne|shampoo|hair|nail|soap|beauty|cosmetic|sunscreen/i,
+  food: /coffee|tea|brew|snack|chocolate|cookie|sauce|candy|juice|drink|soda|bar\b|chips|honey|spice|bread|cake|food|water/i,
+  fitness: /gym|yoga|dumbbell|weight|protein|fitness|sport|ball|bike|running|band|mat\b|bottle/i,
+  fashion: /shirt|hoodie|jacket|dress|shoe|sneaker|boot|hat|cap|bag|wallet|watch|ring|necklace|jewel|sock|jeans|sunglass/i,
+  home: /mug|cup|lamp|candle|pillow|blanket|kitchen|pan|pot|knife|plant|vase|towel|rug|decor|bed|sofa|cleaner/i,
+  tech: /phone|charger|cable|speaker|earbud|headphone|laptop|tablet|camera|drone|smart|usb|power bank|tech|gadget/i,
+  pets: /dog|cat\b|pet|puppy|kitten|leash|collar|treat|litter|aquarium/i,
+  kids: /kid|toy|baby|lego|puzzle|plush|doll|game for/i,
+};
+function cat() {
+  const v = $("category").value;
+  if (v !== "auto") return COPY[v] || COPY.other;
+  const name = val("product");
+  for (const [k, re] of Object.entries(GUESS)) if (re.test(name)) return COPY[k];
+  return COPY.other;
+}
+
+function fillName(t) { return t.replace(/\{p\}/g, val("product") || "this"); }
+function setField(id, text) {
+  const el = $(id); el.value = fillName(text);
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+}
+
+function renderChips() {
+  const c = cat();
+  const sets = { problem: c.hooks, benefit: c.benefits, offer: OFFERS, cta: CTAS };
+  document.querySelectorAll(".chips").forEach((box) => {
+    const id = box.dataset.for;
+    box.innerHTML = "";
+    for (const t of sets[id] || []) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = fillName(t).replace(/\*/g, "");
+      b.onclick = () => { setField(id, t); preview(id); };
+      box.appendChild(b);
+    }
+  });
+}
+
+$("fill").onclick = () => {
+  const c = cat(), i = fillTurn++ % c.hooks.length;
+  setField("problem", c.hooks[i]);
+  setField("benefit", c.benefits[i % c.benefits.length]);
+  if (!val("action")) $("action").value = c.action;
+  if (!val("product")) $("product").focus();
+  preview("problem");
+};
+$("category").onchange = () => { renderChips(); fillTurn = 0; };
+$("product").addEventListener("change", renderChips);
+renderChips();
+
+// live preview of the caption you're editing, on your own photo
+let previewTimer = null;
+function preview(field) {
+  if (busy) return;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    $("empty").style.display = "none";
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, CW, CH);
+    if (photo) drawCover(photo.img, 1);
+    if (["offer", "cta", "product"].includes(field)) {
+      drawEndCard(1, val("product") || "Your Product", val("cta") || "Shop now", val("offer"));
+    } else {
+      const text = field === "benefit" ? (val("benefit") || "Your main benefit")
+        : field === "proof" ? (val("proof") || "Your proof line")
+        : (val("problem") || "You need to *see* this.");
+      drawCaption(text, 1, 0);
+    }
+  }, 60);
+}
+["problem", "benefit", "proof", "offer", "cta", "product"].forEach((id) => {
+  $(id).addEventListener("input", () => preview(id));
+  $(id).addEventListener("focus", () => preview(id));
+});
 
 // ------------------------------------------------------------ api
 async function api(path, key, opts = {}) {
@@ -239,7 +394,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function validate(needKey) {
   if (!photo) return "Add a product photo first.";
   if (!val("product")) return "Add your product name.";
-  if (!val("benefit")) return "Add the main benefit.";
+  if (!val("benefit")) $("benefit").value = fillName(cat().benefits[0]);
   if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
   return null;
 }
@@ -437,7 +592,7 @@ async function renderStory(scenes, onProgress) {
   scenes.forEach((s, i) => { starts.push(acc); acc += s.dur - (i < scenes.length - 1 ? XF : 0); });
   const total = acc + HOLD, endStart = total - HOLD - 0.3;
 
-  const lines = [val("problem") || "You need to *see* this.", val("benefit")];
+  const lines = [val("problem") || fillName(cat().hooks[0]), val("benefit") || fillName(cat().benefits[0])];
   if (val("proof")) lines.push(val("proof"));
   lines.push(...EXTRA_LINES);
   const spans = scenes.length === 1
