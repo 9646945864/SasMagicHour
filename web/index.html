@@ -70,6 +70,16 @@
   .chip:hover{border-color:var(--accent);color:var(--accent)}
   input.flash{animation:flash .6s}
   @keyframes flash{0%{background:#3a3412}100%{background:#0f0f13}}
+  .part{border-top:1px solid var(--line);padding:14px 0 4px}
+  .part:first-of-type{border-top:0;padding-top:4px}
+  .part-h{display:flex;gap:10px;align-items:baseline;margin-bottom:8px;flex-wrap:wrap}
+  .part-h span{font-size:12px;color:var(--muted)}
+  .ideas-toggle{background:none;border:0;color:var(--accent);font-size:12.5px;font-weight:600;padding:6px 0 0;cursor:pointer}
+  .ideas-toggle:hover{text-decoration:underline}
+  .chips.collapsed{display:none}
+  .chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+  .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+  .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
   footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
   .pill{display:inline-block;background:#22222a;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
 </style>
@@ -92,7 +102,7 @@
     </div>
 
     <div class="card">
-      <h2><span class="num">2</span> Describe it</h2>
+      <h2><span class="num">2</span> Tell us about it</h2>
       <div class="row">
         <div><label for="product"><b>Product name</b> <span class="req">required</span></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
         <div><label for="category"><b>What kind of product?</b></label>
@@ -110,38 +120,65 @@
             <option value="other">Something else</option>
           </select></div>
       </div>
-      <button type="button" class="fill" id="fill">✨ Fill it in for me</button>
-      <div class="hint center">Writes the hook, benefit, and motion for you. Click again for a different version. Edit anything you want after.</div>
-
-      <label for="problem"><b>Hook</b>: the problem your customer has</label>
-      <input id="problem" placeholder="Is your coffee *bitter* every morning?" maxlength="60">
-      <div class="chips" data-for="problem"></div>
-
-      <label for="benefit"><b>Main benefit</b>: why your product fixes it</label>
-      <input id="benefit" placeholder="Smooth coffee, *zero* bitterness" maxlength="60">
-      <div class="chips" data-for="benefit"></div>
-
       <div class="row">
-        <div><label for="offer">Offer (optional)</label><input id="offer" placeholder="20% off this week" maxlength="40">
-          <div class="chips" data-for="offer"></div></div>
-        <div><label for="cta">Button text</label><input id="cta" value="Shop now" maxlength="24">
-          <div class="chips" data-for="cta"></div></div>
+        <div><label for="feature"><b>What makes it special?</b></label><input id="feature" placeholder="keeps coffee hot for 3 hours" maxlength="50"></div>
+        <div><label for="audience"><b>Who is it for?</b></label><input id="audience" placeholder="busy students" maxlength="30"></div>
       </div>
-      <label for="proof">Proof line (optional, must be true)</label>
-      <input id="proof" placeholder="e.g. a real rating, review count, or fact about the product" maxlength="60">
-      <div class="hint">Tip: put *stars* around a word to make it <span style="color:var(--accent);font-weight:700">yellow</span>. Numbers turn yellow automatically. The preview on the right updates as you type. Only use offers and proof that are real.</div>
+      <div class="hint">These two make your captions specific to <i>your</i> product instead of generic.</div>
+      <button type="button" class="fill" id="fill">✨ Fill everything for me</button>
+      <div class="hint center">Picks a hook, benefit, and scenes from the options below. Click again for a different combo.</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span> Build your ad <span class="hint" style="margin:0;font-weight:400">tap an option or type your own</span></h2>
+
+      <div class="part">
+        <div class="part-h"><b>Hook</b><span>first 3 seconds: stop the scroll</span></div>
+        <input id="problem" placeholder="Is your coffee *bitter* every morning?" maxlength="70">
+        <div class="chips" data-for="problem"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Benefit</b><span>why they should care</span></div>
+        <input id="benefit" placeholder="Smooth coffee, *zero* bitterness" maxlength="70">
+        <div class="chips" data-for="benefit"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Proof</b><span>optional, must be true: fill in the ___</span></div>
+        <input id="proof" placeholder="e.g. Rated 4.9 stars by 300 customers" maxlength="60">
+        <div class="chips" data-for="proof"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Offer</b><span>optional, only if you really offer it</span></div>
+        <input id="offer" placeholder="Free shipping" maxlength="40">
+        <div class="chips" data-for="offer"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Button</b><span>what you want them to do</span></div>
+        <input id="cta" value="Shop now" maxlength="24">
+        <div class="chips" data-for="cta"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Scenes</b><span>Magic Hour camera moves, pick 1 to 4 (each = 1 clip)</span></div>
+        <div class="chips" id="scenes"></div>
+        <label for="action" style="margin-top:10px">Custom movement for your product (optional)</label>
+        <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Caption color</b><span>highlight + button</span></div>
+        <div class="chips" id="colors"></div>
+      </div>
+
+      <div class="hint">Put *stars* around a word to highlight it. Numbers highlight automatically. The preview on the right updates as you type.</div>
       <details>
-        <summary>Motion settings</summary>
-        <label for="action">How should the product move? (optional)</label>
-        <input id="action" placeholder="the bottle slowly spins 360 degrees" maxlength="120">
+        <summary>Advanced</summary>
         <div class="row">
-          <div><label for="motion">Camera style</label>
-            <select id="motion"><option value="bold">Bold (orbits, product turns)</option><option value="subtle">Subtle (gentle push-in)</option></select></div>
-          <div><label for="count">Scenes</label>
-            <select id="count"><option value="1">1 scene (cheapest)</option><option value="2">2 scenes</option><option value="3" selected>3 scenes</option><option value="4">4 scenes</option></select></div>
-        </div>
-        <div class="row">
-          <div><label for="model">Model</label>
+          <div><label for="model">Magic Hour model</label>
             <select id="model"><option value="ltx-2.5">ltx-2.5 (cheap, fast)</option><option value="minimax-h3">minimax-h3</option><option value="kling-3.0">kling-3.0</option><option value="seedance-2.0">seedance-2.0</option></select></div>
           <div><label for="resolution">Resolution</label>
             <select id="resolution"><option>480p</option><option>720p</option><option>1080p</option></select></div>
@@ -150,7 +187,7 @@
     </div>
 
     <div class="card">
-      <h2><span class="num">3</span> Your Magic Hour API key</h2>
+      <h2><span class="num">4</span> Your Magic Hour API key</h2>
       <div class="keyrow">
         <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
         <button class="ghost small" id="showkey" type="button">Show</button>
@@ -186,21 +223,18 @@
 <script>
 // ------------------------------------------------------------ prompts
 const KEEP = " Keep the product's shape, colors, logo and materials accurate. No added text.";
-const ANGLES = [
-  { key: "hero",
-    bold: "Dynamic camera dolly-in while the product slowly turns on its axis to show its side, then settles facing the camera. Studio lighting, sharp focus.",
-    subtle: "Slow, smooth camera push-in toward the product. Soft studio lighting, clean background." },
-  { key: "orbit",
-    bold: "Smooth 180-degree camera orbit around the product, revealing it from multiple angles. Premium commercial lighting with moving highlights.",
-    subtle: "Camera slowly orbits partway around the product on a turntable. Premium commercial look, gentle reflections." },
-  { key: "lifestyle",
-    bold: "Handheld-style camera glides through a bright real-life room toward the product as sunlight shifts across it; the product is the clear hero of the shot.",
-    subtle: "The product sits in a bright, cozy real-life setting with warm sunlight moving slowly across it, subtle background depth of field." },
-  { key: "reveal",
-    bold: "Product spins into view from darkness, a bright light sweep hits it and the camera pushes in fast, cinematic high-contrast commercial.",
-    subtle: "Dramatic reveal: the scene starts dark, then a sweep of light moves across and reveals the product. Cinematic, high contrast." },
-];
-const EXTRA_LINES = ["Your new *everyday* favorite.", "You didn't know you *needed* this."];
+// Each scene = one Magic Hour image-to-video clip.
+const MOTIONS = {
+  spin:      { label: "360° spin", prompt: "The product rotates a full 360 degrees on a turntable, smooth and steady, clean studio lighting, sharp focus." },
+  orbit:     { label: "Camera orbit", prompt: "Smooth 180-degree camera orbit around the product, revealing it from multiple angles, premium commercial lighting with moving highlights." },
+  reveal:    { label: "Dramatic reveal", prompt: "The scene starts dark, then a bright sweep of light reveals the product as the camera pushes in, cinematic high-contrast commercial." },
+  lifestyle: { label: "Real-life scene", prompt: "The product in a bright real-life setting where it would naturally be used, warm sunlight shifting across it as the camera glides closer; the product is the hero of the shot." },
+  closeup:   { label: "Close-up details", prompt: "Macro camera glides across the product's details and textures, then pulls back to show the full product in one smooth move." },
+  float:     { label: "Float + sparkles", prompt: "The product floats and slowly turns in mid-air with glowing light particles swirling around it, bold advertising style." },
+  drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
+  pushin:    { label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in toward the product, soft studio lighting, minimal movement." },
+};
+const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
 const RATES = { "ltx-2.5|480p": 24 };   // credits per second (Magic Hour docs)
 const SECONDS = 5;
 
@@ -215,12 +249,14 @@ function setStatus(msg, err = false) { $("status").textContent = msg; $("status"
 function setBar(p) { $("bar").style.display = "block"; $("bar").firstElementChild.style.width = Math.round(p * 100) + "%"; }
 function val(id) { return $(id).value.trim(); }
 
+let chosenScenes = ["spin", "lifestyle", "reveal"];
+let ACCENT = COLORS.Yellow;
 function updateEstimate() {
-  const n = +$("count").value, r = RATES[$("model").value + "|" + $("resolution").value];
-  $("estimate").textContent = r ? `~${r * SECONDS * n} credits` : "see Magic Hour pricing";
+  const n = chosenScenes.length, r = RATES[$("model").value + "|" + $("resolution").value];
+  $("estimate").textContent = !n ? "pick at least 1 scene"
+    : r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing";
 }
-["count", "model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
-updateEstimate();
+["model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
 
 $("showkey").onclick = () => {
   const k = $("key"); k.type = k.type === "password" ? "text" : "password";
@@ -266,110 +302,196 @@ function blobToBase64(blob) {
   return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
 }
 
-// ------------------------------------------------------------ easy fill-in
-const COPY = {
-  gaming:  { hooks: ["Back *sore* after gaming?", "Still losing in an *uncomfortable* setup?", "Your setup deserves *better*."],
-             benefits: ["Comfy for *8-hour* sessions", "Built for *long* gaming nights", "Level up your *whole* setup"],
-             action: "the product slowly rotates to show it from every angle" },
-  beauty:  { hooks: ["Tired of *dull* skin?", "Your routine is missing *this*.", "Skin feeling *dry* all day?"],
-             benefits: ["*Glowing* skin in days", "Gentle enough for *every* day", "Hydration that *lasts*"],
-             action: "soft light glides across the product as it turns slowly" },
-  food:    { hooks: ["Hungry for something *better*?", "Snack time just got *upgraded*.", "Bored of the *same* old taste?"],
-             benefits: ["Real ingredients, *real* flavor", "Your new *favorite* treat", "Made *fresh*, tastes amazing"],
-             action: "the product rotates slowly with fresh, appetizing lighting" },
-  fitness: { hooks: ["Workouts feel *harder* than they should?", "Ready to *crush* your goals?", "Stop *skipping* leg day."],
-             benefits: ["Train *harder*, recover *faster*", "Built for *every* workout", "Gear that keeps up with *you*"],
-             action: "the product spins with energetic, dynamic lighting" },
-  fashion: { hooks: ["Nothing to *wear* again?", "Your closet is missing *this*.", "Want to *stand out*?"],
-             benefits: ["Style you'll wear *every* day", "Comfort *and* style", "The piece that goes with *everything*"],
-             action: "the product turns slowly like on a display stand" },
-  home:    { hooks: ["Still doing it the *hard* way?", "Your home is missing *this*.", "Make every day *easier*."],
-             benefits: ["Saves you time *every* day", "Looks great in *any* room", "Small upgrade, *big* difference"],
-             action: "warm sunlight moves across the product as the camera glides closer" },
-  tech:    { hooks: ["Still using *old* tech?", "This *changes* everything.", "Your desk needs *this*."],
-             benefits: ["Faster, *smarter*, easier", "Tech that just *works*", "Upgrade your *daily* routine"],
-             action: "the product rotates with sleek, futuristic lighting" },
-  pets:    { hooks: ["Is your pet *bored*?", "Your pet deserves the *best*.", "Tired of *chewed-up* toys?"],
-             benefits: ["Pets *love* it", "Made for *happy* pets", "Built to *last*"],
-             action: "the product turns slowly in a cozy home setting" },
-  kids:    { hooks: ["Kids *bored* already?", "Screen time, but *smarter*.", "The toy they'll *actually* use."],
-             benefits: ["Hours of *fun*", "Fun *and* learning", "Kid-tested, *parent*-approved"],
-             action: "the product spins playfully with bright, colorful lighting" },
-  other:   { hooks: ["You *need* to see this.", "Still looking for the *right* one?", "Stop *scrolling*. Meet {p}."],
-             benefits: ["{p}: quality you can *feel*", "Made to make life *easier*", "Your new *favorite* thing"],
-             action: "the product slowly rotates to show it from every angle" },
+// ------------------------------------------------------------ options for every part
+const CATS = {
+  gaming:  { noun: "setup", who: "gamers", scenes: ["spin", "reveal", "lifestyle"],
+    pains: ["Back *sore* after gaming?", "Still losing in an *uncomfortable* setup?", "Is your setup holding you *back*?"],
+    wins: ["Built for *long* gaming nights", "Level up your *whole* setup", "Comfort that lasts *every* match"] },
+  beauty:  { noun: "routine", who: "skincare lovers", scenes: ["float", "closeup", "lifestyle"],
+    pains: ["Tired of *dull* skin?", "Skin feeling *dry* by noon?", "Is your routine *missing* something?"],
+    wins: ["*Glowing* skin, every day", "Gentle enough for *daily* use", "Hydration that *lasts*"] },
+  food:    { noun: "treat", who: "foodies", scenes: ["drop", "closeup", "lifestyle"],
+    pains: ["Bored of the *same* old flavors?", "Craving something *better*?", "Need a *new* favorite?"],
+    wins: ["Real ingredients, *real* flavor", "Your new *favorite* treat", "Tastes as good as it *looks*"] },
+  fitness: { noun: "workout gear", who: "athletes", scenes: ["drop", "spin", "lifestyle"],
+    pains: ["Workouts feeling *harder* than they should?", "Gear holding you *back*?", "Ready to *crush* your goals?"],
+    wins: ["Train *harder*, recover *faster*", "Built for *every* workout", "Keeps up with *you*"] },
+  fashion: { noun: "fit", who: "trendsetters", scenes: ["spin", "lifestyle", "closeup"],
+    pains: ["Nothing to *wear* again?", "Your closet is *missing* this.", "Want to *stand out*?"],
+    wins: ["Style you'll wear *every* day", "Comfort *and* style", "Goes with *everything*"] },
+  home:    { noun: "everyday essential", who: "homeowners", scenes: ["lifestyle", "orbit", "closeup"],
+    pains: ["Still doing it the *hard* way?", "Is your home *missing* this?", "Want every day to be *easier*?"],
+    wins: ["Saves you time *every* day", "Looks great in *any* room", "Small upgrade, *big* difference"] },
+  tech:    { noun: "gadget", who: "tech lovers", scenes: ["float", "spin", "reveal"],
+    pains: ["Still using *old* tech?", "Tired of things that *don't* just work?", "Is your desk *missing* this?"],
+    wins: ["Tech that just *works*", "Faster, *smarter*, easier", "Upgrade your *daily* routine"] },
+  pets:    { noun: "pet must-have", who: "pet parents", scenes: ["lifestyle", "spin", "drop"],
+    pains: ["Is your pet *bored*?", "Tired of *chewed-up* toys?", "Does your pet deserve *better*?"],
+    wins: ["Pets *love* it", "Built to *last*", "Made for *happy* pets"] },
+  kids:    { noun: "toy", who: "parents", scenes: ["drop", "float", "lifestyle"],
+    pains: ["Kids *bored* already?", "Want less screen time and *more* fun?", "Looking for a toy they'll *actually* use?"],
+    wins: ["Hours of *fun*", "Fun *and* learning", "Kid-tested, *parent*-approved"] },
+  other:   { noun: "find", who: "people like you", scenes: ["spin", "lifestyle", "reveal"],
+    pains: ["Still looking for the *right* one?", "Tired of settling for *less*?", "Want something *better*?"],
+    wins: ["Quality you can *feel*", "Made to make life *easier*", "Your new *favorite* thing"] },
 };
-const OFFERS = ["Free shipping", "20% off this week", "Limited stock", "New arrival"];
-const CTAS = ["Shop now", "Order today", "Get yours", "Learn more"];
-let fillTurn = 0;
-
 const GUESS = {
   gaming: /gam|chair|desk|keyboard|mouse|headset|controller|console|monitor|rgb/i,
   beauty: /serum|cream|skin|lotion|lip|makeup|mascara|perfume|cologne|shampoo|hair|nail|soap|beauty|cosmetic|sunscreen/i,
-  food: /coffee|tea|brew|snack|chocolate|cookie|sauce|candy|juice|drink|soda|bar\b|chips|honey|spice|bread|cake|food|water/i,
-  fitness: /gym|yoga|dumbbell|weight|protein|fitness|sport|ball|bike|running|band|mat\b|bottle/i,
+  food: /coffee|tea|brew|snack|chocolate|cookie|sauce|candy|juice|drink|soda|chips|honey|spice|bread|cake|food/i,
+  fitness: /gym|yoga|dumbbell|weight|protein|fitness|sport|ball|bike|running|resistance|workout/i,
   fashion: /shirt|hoodie|jacket|dress|shoe|sneaker|boot|hat|cap|bag|wallet|watch|ring|necklace|jewel|sock|jeans|sunglass/i,
-  home: /mug|cup|lamp|candle|pillow|blanket|kitchen|pan|pot|knife|plant|vase|towel|rug|decor|bed|sofa|cleaner/i,
+  home: /mug|cup|lamp|candle|pillow|blanket|kitchen|pan|pot|knife|plant|vase|towel|rug|decor|bed|sofa|cleaner|bottle/i,
   tech: /phone|charger|cable|speaker|earbud|headphone|laptop|tablet|camera|drone|smart|usb|power bank|tech|gadget/i,
-  pets: /dog|cat\b|pet|puppy|kitten|leash|collar|treat|litter|aquarium/i,
-  kids: /kid|toy|baby|lego|puzzle|plush|doll|game for/i,
+  pets: /dog|\bcat\b|pet|puppy|kitten|leash|collar|litter|aquarium/i,
+  kids: /kid|toy|baby|lego|puzzle|plush|doll/i,
 };
-function cat() {
+function catKey() {
   const v = $("category").value;
-  if (v !== "auto") return COPY[v] || COPY.other;
-  const name = val("product");
-  for (const [k, re] of Object.entries(GUESS)) if (re.test(name)) return COPY[k];
-  return COPY.other;
+  if (v !== "auto") return v;
+  // the product name decides first ("Ember Mug" is a mug, even if the description says coffee)
+  for (const text of [val("product"), val("feature")])
+    for (const [k, re] of Object.entries(GUESS)) if (text && re.test(text)) return k;
+  return "other";
+}
+function cat() { return CATS[catKey()]; }
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
+
+function options() {
+  const c = cat(), p = val("product") || "this", f = val("feature").replace(/[.!]+$/, ""), a = val("audience") || c.who;
+  const hooks = [
+    f && `${cap(f)}? *Yes*, really.`,
+    c.pains[0],
+    `*${cap(a)}*, you need to see this.`,
+    c.pains[1],
+    c.pains[2],
+    `POV: you finally found the perfect ${c.noun}.`,
+    `Stop scrolling. Meet *${p}*.`,
+    `The upgrade you didn't know you *needed*.`,
+    `The perfect *gift* for ${a}.`,
+    `Before vs. *after* ${p}.`,
+    `Why everyone's asking about *${p}*.`,
+  ].filter(Boolean);
+  const benefits = [
+    f && cap(f),
+    f && `${p} ${f}`,
+    `Made for *${a}*`,
+    ...c.wins,
+    `${p}: small price, *big* upgrade`,
+  ].filter(Boolean);
+  const proofs = [
+    "Rated ___ stars by ___ customers",
+    "Over ___ happy customers",
+    "___-day money-back guarantee",
+    "Handmade in ___",
+    "Made with ___",
+    "As seen on ___",
+  ];
+  const offers = ["Free shipping", "___% off this week", "Buy 1, get 1 free", "Launch price", "Limited stock", "New arrival", "Free gift with every order", "Back in stock"];
+  const ctas = ["Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"];
+  return { problem: hooks, benefit: benefits, proof: proofs, offer: offers, cta: ctas };
 }
 
-function fillName(t) { return t.replace(/\{p\}/g, val("product") || "this"); }
 function setField(id, text) {
-  const el = $(id); el.value = fillName(text);
+  const el = $(id); el.value = text;
   el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  const blank = text.indexOf("___");
+  if (blank >= 0) { el.focus(); el.setSelectionRange(blank, blank + 3); }   // jump straight to the blank
 }
 
+const openIdeas = new Set();   // which parts have their ideas showing (all hidden at start)
 function renderChips() {
-  const c = cat();
-  const sets = { problem: c.hooks, benefit: c.benefits, offer: OFFERS, cta: CTAS };
-  document.querySelectorAll(".chips").forEach((box) => {
+  const opts = options();
+  document.querySelectorAll(".chips[data-for]").forEach((box) => {
     const id = box.dataset.for;
     box.innerHTML = "";
-    for (const t of sets[id] || []) {
+    // show/hide toggle above each list of ideas
+    let t = box.previousElementSibling;
+    if (!t || !t.classList.contains("ideas-toggle")) {
+      t = document.createElement("button");
+      t.type = "button"; t.className = "ideas-toggle";
+      t.setAttribute("aria-controls", "chips-" + id); box.id = "chips-" + id;
+      t.onclick = () => { openIdeas.has(id) ? openIdeas.delete(id) : openIdeas.add(id); renderChips(); };
+      box.before(t);
+    }
+    const n = (opts[id] || []).length, open = openIdeas.has(id);
+    t.textContent = open ? "▾ Hide ideas" : `▸ Show ${n} ideas`;
+    t.setAttribute("aria-expanded", open);
+    box.classList.toggle("collapsed", !open);
+    for (const t of opts[id] || []) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "chip"; b.textContent = fillName(t).replace(/\*/g, "");
+      b.type = "button"; b.className = "chip"; b.textContent = t.replace(/\*/g, "");
       b.onclick = () => { setField(id, t); preview(id); };
       box.appendChild(b);
     }
   });
 }
 
-$("fill").onclick = () => {
-  const c = cat(), i = fillTurn++ % c.hooks.length;
-  setField("problem", c.hooks[i]);
-  setField("benefit", c.benefits[i % c.benefits.length]);
-  if (!val("action")) $("action").value = c.action;
-  if (!val("product")) $("product").focus();
-  preview("problem");
-};
-$("category").onchange = () => { renderChips(); fillTurn = 0; };
-$("product").addEventListener("change", renderChips);
-renderChips();
+function renderScenes() {
+  const box = $("scenes"); box.innerHTML = "";
+  for (const [k, m] of Object.entries(MOTIONS)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (chosenScenes.includes(k) ? " on" : "");
+    const n = chosenScenes.indexOf(k);
+    b.textContent = (n >= 0 ? `${n + 1}. ` : "") + m.label;
+    b.onclick = () => {
+      if (chosenScenes.includes(k)) chosenScenes = chosenScenes.filter((x) => x !== k);
+      else if (chosenScenes.length < 4) chosenScenes.push(k);
+      else return setStatus("Up to 4 scenes. Unselect one first.", true);
+      setStatus(""); renderScenes(); updateEstimate();
+    };
+    box.appendChild(b);
+  }
+}
 
-// live preview of the caption you're editing, on your own photo
-let previewTimer = null;
+function renderColors() {
+  const box = $("colors"); box.innerHTML = "";
+  for (const [name, hex] of Object.entries(COLORS)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "swatch" + (ACCENT === hex ? " on" : ""); b.title = name;
+    b.style.background = hex; b.setAttribute("aria-label", name + " captions");
+    b.onclick = () => { ACCENT = hex; renderColors(); preview(lastField); };
+    box.appendChild(b);
+  }
+}
+
+let fillTurn = 0;
+$("fill").onclick = () => {
+  if (!val("product")) { $("product").focus(); return setStatus("Type your product name first.", true); }
+  const o = options(), i = fillTurn++;
+  const hook = o.problem[i % o.problem.length];
+  const plainLow = (t) => t.replace(/\*/g, "").toLowerCase().replace(/[?.!]/g, "").trim();
+  // pick a benefit that doesn't repeat what the hook already says (feature / audience)
+  const keys = [val("feature").replace(/[.!]+$/, ""), val("audience") || cat().who].map((k) => k.toLowerCase()).filter(Boolean);
+  const used = keys.filter((k) => plainLow(hook).includes(k));
+  let ben = o.benefit.find((cand, k) => k >= 0 && !used.some((u) => plainLow(cand).includes(u)) && plainLow(cand) !== plainLow(hook)) || o.benefit[0];
+  const pool = o.benefit.filter((cand) => !used.some((u) => plainLow(cand).includes(u)));
+  if (pool.length) ben = pool[i % pool.length];
+  setField("problem", hook);
+  setField("benefit", ben);
+  chosenScenes = [...cat().scenes];
+  renderScenes(); updateEstimate(); setStatus(""); preview("problem");
+};
+["category"].forEach((id) => $(id).addEventListener("change", () => { fillTurn = 0; renderChips(); }));
+["product", "feature", "audience"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(window._rc); window._rc = setTimeout(renderChips, 250); }));
+renderChips(); renderScenes(); renderColors(); updateEstimate();
+
+// live preview of the part you're editing, on your own photo
+let previewTimer = null, lastField = "problem";
 function preview(field) {
   if (busy) return;
+  lastField = field || lastField;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => {
     $("empty").style.display = "none";
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, CW, CH);
     if (photo) drawCover(photo.img, 1);
-    if (["offer", "cta", "product"].includes(field)) {
+    if (["offer", "cta", "product"].includes(lastField)) {
       drawEndCard(1, val("product") || "Your Product", val("cta") || "Shop now", val("offer"));
     } else {
-      const text = field === "benefit" ? (val("benefit") || "Your main benefit")
-        : field === "proof" ? (val("proof") || "Your proof line")
-        : (val("problem") || "You need to *see* this.");
+      const text = lastField === "benefit" ? (val("benefit") || "Your main benefit")
+        : lastField === "proof" ? (val("proof") || "Your proof line")
+        : (val("problem") || "Your hook goes here");
       drawCaption(text, 1, 0);
     }
   }, 60);
@@ -394,7 +516,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function validate(needKey) {
   if (!photo) return "Add a product photo first.";
   if (!val("product")) return "Add your product name.";
-  if (!val("benefit")) $("benefit").value = fillName(cat().benefits[0]);
+  if (!chosenScenes.length) return "Pick at least 1 scene in the Scenes section.";
+  for (const id of ["problem", "benefit", "proof", "offer", "cta"])
+    if (val(id).includes("___")) return "Fill in the ___ blank (or clear that box).";
+  if (!val("problem")) $("problem").value = options().problem[0];
+  if (!val("benefit")) $("benefit").value = options().benefit[0];
   if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
   return null;
 }
@@ -435,8 +561,8 @@ async function generate(demo) {
   $("jobs").innerHTML = ""; $("downloads").style.display = "none"; $("downloads").innerHTML = "";
   $("stats").style.display = "none";
   const t0 = performance.now();
-  const n = +$("count").value, motion = $("motion").value, action = val("action");
-  const angles = ANGLES.slice(0, n);
+  const action = val("action");
+  const angles = chosenScenes.map((k) => ({ key: k, ...MOTIONS[k] }));
   let scenes = [], credits = 0;
 
   try {
@@ -453,8 +579,8 @@ async function generate(demo) {
       setStatus("Starting Magic Hour jobs…"); setBar(0.1);
       const jobs = [];
       for (const [i, a] of angles.entries()) {
-        const row = jobRow(i, a.key);
-        let prompt = (motion === "bold" ? a.bold : a.subtle) + KEEP;
+        const row = jobRow(i, a.label);
+        let prompt = a.prompt + KEEP;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const j = await api("/api/create", key, {
           method: "POST",
@@ -501,7 +627,7 @@ $("go").onclick = () => generate(false);
 $("demo").onclick = () => generate(true);
 
 // ------------------------------------------------------------ editor (canvas)
-const XF = 0.4, HOLD = 2.4, YELLOW = "#ffd60a";
+const XF = 0.4, HOLD = 2.4;
 const FONT = (px) => `900 ${Math.round(px * S)}px "Arial Black","Segoe UI Black",Impact,system-ui,sans-serif`;
 
 function richLines(text, maxW, px) {
@@ -534,7 +660,7 @@ function drawCaption(text, alpha, dy) {
     let x = (CW - total) / 2;
     for (const w of line) {
       ctx.strokeText(w.w, x, y0 + i * lh);
-      ctx.fillStyle = w.hl ? YELLOW : "#fff"; ctx.fillText(w.w, x, y0 + i * lh);
+      ctx.fillStyle = w.hl ? ACCENT : "#fff"; ctx.fillText(w.w, x, y0 + i * lh);
       x += ctx.measureText(w.w).width + sp;
     }
   });
@@ -559,13 +685,13 @@ function drawEndCard(alpha, product, cta, offer) {
   ctx.font = FONT(104); ctx.lineWidth = 12 * S; ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
   for (const l of wrapPlain(product, CW * 0.85)) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 124 * S; }
   if (offer) {
-    y += 30 * S; ctx.font = FONT(64); ctx.fillStyle = YELLOW; ctx.lineWidth = 8 * S;
+    y += 30 * S; ctx.font = FONT(64); ctx.fillStyle = ACCENT; ctx.lineWidth = 8 * S;
     for (const l of wrapPlain(offer.replace(/\*/g, ""), CW * 0.85)) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 80 * S; }
   }
   y += 70 * S;
   ctx.font = FONT(68); const label = cta.replace(/\*/g, "").toUpperCase();
   const bw = Math.max(ctx.measureText(label).width + 140 * S, 560 * S), bh = 150 * S;
-  ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.roundRect((CW - bw) / 2, y, bw, bh, bh / 2); ctx.fill();
+  ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.roundRect((CW - bw) / 2, y, bw, bh, bh / 2); ctx.fill();
   ctx.fillStyle = "#141414"; ctx.textBaseline = "middle"; ctx.fillText(label, CW / 2, y + bh / 2 + 4 * S);
   ctx.font = `600 ${Math.round(30 * S)}px system-ui,sans-serif`; ctx.fillStyle = "rgba(255,255,255,.8)";
   ctx.fillText("Made with the Magic Hour API", CW / 2, 1820 * S);
@@ -592,9 +718,9 @@ async function renderStory(scenes, onProgress) {
   scenes.forEach((s, i) => { starts.push(acc); acc += s.dur - (i < scenes.length - 1 ? XF : 0); });
   const total = acc + HOLD, endStart = total - HOLD - 0.3;
 
-  const lines = [val("problem") || fillName(cat().hooks[0]), val("benefit") || fillName(cat().benefits[0])];
+  const lines = [val("problem"), val("benefit")];
   if (val("proof")) lines.push(val("proof"));
-  lines.push(...EXTRA_LINES);
+  lines.push(...options().benefit.filter((t) => t !== val("benefit")));
   const spans = scenes.length === 1
     ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
     : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
