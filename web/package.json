@@ -1,0 +1,12 @@
+{
+  "name": "photo-to-ads-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drop a product photo, bring your own Magic Hour API key, get video ads.",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "dev:mock": "MH_MOCK=1 node dev.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
