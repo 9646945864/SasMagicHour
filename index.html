@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo to Ads: turn one product photo into video ads</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ffd60a%22/><path d=%22M38 28l36 22-36 22z%22 fill=%22%23141414%22/></svg>">
+<meta name="description" content="Drop one product photo, get scroll-stopping vertical video ads. Powered by the Magic Hour API.">
+<style>
+  :root{
+    --bg:#0d0d10; --panel:#16161b; --line:#2a2a33; --text:#f2f2f5; --muted:#9a9aa8;
+    --accent:#ffd60a; --accent-ink:#141414; --ok:#36d399; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  a{color:var(--accent)}
+  header{max-width:1120px;margin:0 auto;padding:32px 20px 8px}
+  h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);margin:0;max-width:640px}
+  main{max-width:1120px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 380px;gap:28px;align-items:start}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;display:flex;gap:10px;align-items:center}
+  .num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-grid;place-items:center;font-size:13px;font-weight:800}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  label b{color:var(--text);font-weight:600}
+  input,select{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:560px){.row{grid-template-columns:1fr}}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;transition:.15s;display:flex;gap:16px;align-items:center;justify-content:center;min-height:120px}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#1b1b12}
+  .drop img{max-height:110px;max-width:110px;border-radius:10px;object-fit:cover;display:none}
+  .drop.has img{display:block}
+  .keyrow{display:flex;gap:8px}
+  .keyrow input{flex:1}
+  button{font:inherit;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;font-weight:700}
+  .primary{background:var(--accent);color:var(--accent-ink);width:100%;font-size:16px}
+  .primary:disabled{opacity:.5;cursor:not-allowed}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .small{padding:9px 12px;font-size:13px}
+  .actions{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+  .cost{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin:12px 0}
+  .cost b{color:var(--text)}
+  .side{position:sticky;top:16px}
+  .phone{background:#000;border:1px solid var(--line);border-radius:28px;padding:10px;aspect-ratio:9/16;display:grid;place-items:center;overflow:hidden;position:relative}
+  .phone canvas{width:100%;height:100%;border-radius:20px;background:#111}
+  .phone .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;font-size:14px}
+  .jobs{margin-top:14px;display:grid;gap:8px}
+  .job{display:flex;justify-content:space-between;align-items:center;background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px}
+  .job .st{color:var(--muted)}
+  .job .st.ok{color:var(--ok)} .job .st.err{color:var(--err)}
+  .bar{height:6px;background:#22222a;border-radius:6px;overflow:hidden;margin-top:12px;display:none}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  #status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}
+  #status.err{color:var(--err)}
+  .downloads{display:none;gap:8px;margin-top:14px;flex-direction:column}
+  .downloads a{display:block;text-align:center;text-decoration:none}
+  .dl-main{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:12px;font-weight:800}
+  .stats{display:none;margin-top:12px;font-size:13px;color:var(--muted);background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  details{margin-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+  footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
+  .pill{display:inline-block;background:#22222a;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>One product photo → <span>video ads</span> in minutes</h1>
+  <p class="sub">Drop a photo, describe your product, and get a scroll-stopping vertical ad (problem hook → benefit → proof → offer) plus the raw clips. The motion is generated by the <a href="https://magichour.ai/api" target="_blank" rel="noopener">Magic Hour API</a> using <b>your own API key</b>.</p>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2><span class="num">1</span> Your product photo</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload product photo">
+        <img id="thumb" alt="Product preview">
+        <div><b>Drop a photo here</b> or click to choose<div class="hint">JPG, PNG or WEBP. Product centered, plain background works best.</div></div>
+      </div>
+      <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span> Describe it</h2>
+      <div class="row">
+        <div><label for="product"><b>Product name</b></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
+        <div><label for="cta"><b>Button text</b></label><input id="cta" value="Shop now" maxlength="24"></div>
+      </div>
+      <label for="problem"><b>Hook</b>: the customer's problem</label>
+      <input id="problem" placeholder="Is your coffee *bitter* every morning?" maxlength="60">
+      <label for="benefit"><b>Main benefit</b></label>
+      <input id="benefit" placeholder="Smooth coffee, *zero* bitterness" maxlength="60">
+      <div class="row">
+        <div><label for="proof">Proof line (must be true)</label><input id="proof" placeholder="Rated *4.8* by 2,000 buyers" maxlength="60"></div>
+        <div><label for="offer">Offer (optional)</label><input id="offer" placeholder="20% off this week" maxlength="40"></div>
+      </div>
+      <div class="hint">Put *stars* around words to highlight them in yellow. Numbers are highlighted automatically.</div>
+      <details>
+        <summary>Motion settings</summary>
+        <label for="action">How should the product move? (optional)</label>
+        <input id="action" placeholder="the bottle slowly spins 360 degrees" maxlength="120">
+        <div class="row">
+          <div><label for="motion">Camera style</label>
+            <select id="motion"><option value="bold">Bold (orbits, product turns)</option><option value="subtle">Subtle (gentle push-in)</option></select></div>
+          <div><label for="count">Scenes</label>
+            <select id="count"><option value="1">1 scene (cheapest)</option><option value="2">2 scenes</option><option value="3" selected>3 scenes</option><option value="4">4 scenes</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="model">Model</label>
+            <select id="model"><option value="ltx-2.5">ltx-2.5 (cheap, fast)</option><option value="minimax-h3">minimax-h3</option><option value="kling-3.0">kling-3.0</option><option value="seedance-2.0">seedance-2.0</option></select></div>
+          <div><label for="resolution">Resolution</label>
+            <select id="resolution"><option>480p</option><option>720p</option><option>1080p</option></select></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span> Your Magic Hour API key</h2>
+      <div class="keyrow">
+        <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
+        <button class="ghost small" id="showkey" type="button">Show</button>
+      </div>
+      <div class="hint">No key? <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get one free at magichour.ai/developer</a> (new accounts get free credits). Your key is only used to send this request to Magic Hour. It's never saved or logged, and generation uses <b>your</b> credits.</div>
+      <div class="cost"><span>Estimated cost</span><b id="estimate">~360 credits</b></div>
+      <div class="actions">
+        <button class="primary" id="go">Generate ads</button>
+        <button class="ghost" id="demo" title="Free preview: fakes the motion with a zoom, no key needed">Free demo</button>
+      </div>
+      <div class="bar" id="bar"><i></i></div>
+      <div id="status" role="status"></div>
+      <div class="jobs" id="jobs"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="phone">
+      <canvas id="canvas" width="720" height="1280"></canvas>
+      <div class="empty" id="empty">Your ad will play here while it renders.</div>
+    </div>
+    <div class="downloads" id="downloads"></div>
+    <div class="stats" id="stats"></div>
+  </aside>
+</main>
+
+<footer>
+  <span class="pill">Built with the Magic Hour API</span>
+  <a class="pill" href="https://github.com/9646945864/SasMagicHour" target="_blank" rel="noopener">Open source on GitHub</a>
+  Videos are edited in your browser. Nothing is stored on this site.
+</footer>
+
+<script>
+// ------------------------------------------------------------ prompts
+const KEEP = " Keep the product's shape, colors, logo and materials accurate. No added text.";
+const ANGLES = [
+  { key: "hero",
+    bold: "Dynamic camera dolly-in while the product slowly turns on its axis to show its side, then settles facing the camera. Studio lighting, sharp focus.",
+    subtle: "Slow, smooth camera push-in toward the product. Soft studio lighting, clean background." },
+  { key: "orbit",
+    bold: "Smooth 180-degree camera orbit around the product, revealing it from multiple angles. Premium commercial lighting with moving highlights.",
+    subtle: "Camera slowly orbits partway around the product on a turntable. Premium commercial look, gentle reflections." },
+  { key: "lifestyle",
+    bold: "Handheld-style camera glides through a bright real-life room toward the product as sunlight shifts across it; the product is the clear hero of the shot.",
+    subtle: "The product sits in a bright, cozy real-life setting with warm sunlight moving slowly across it, subtle background depth of field." },
+  { key: "reveal",
+    bold: "Product spins into view from darkness, a bright light sweep hits it and the camera pushes in fast, cinematic high-contrast commercial.",
+    subtle: "Dramatic reveal: the scene starts dark, then a sweep of light moves across and reveals the product. Cinematic, high contrast." },
+];
+const EXTRA_LINES = ["Your new *everyday* favorite.", "You didn't know you *needed* this."];
+const RATES = { "ltx-2.5|480p": 24 };   // credits per second (Magic Hour docs)
+const SECONDS = 5;
+
+// ------------------------------------------------------------ dom helpers
+const $ = (id) => document.getElementById(id);
+const canvas = $("canvas"), ctx = canvas.getContext("2d");
+const CW = canvas.width, CH = canvas.height, S = CW / 1080; // design at 1080 wide
+let photo = null;      // { blob, url, img }
+let busy = false;
+
+function setStatus(msg, err = false) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+function setBar(p) { $("bar").style.display = "block"; $("bar").firstElementChild.style.width = Math.round(p * 100) + "%"; }
+function val(id) { return $(id).value.trim(); }
+
+function updateEstimate() {
+  const n = +$("count").value, r = RATES[$("model").value + "|" + $("resolution").value];
+  $("estimate").textContent = r ? `~${r * SECONDS * n} credits` : "see Magic Hour pricing";
+}
+["count", "model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
+updateEstimate();
+
+$("showkey").onclick = () => {
+  const k = $("key"); k.type = k.type === "password" ? "text" : "password";
+  $("showkey").textContent = k.type === "password" ? "Show" : "Hide";
+};
+
+// ------------------------------------------------------------ photo input
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) loadPhoto(e.dataTransfer.files[0]); };
+$("file").onchange = (e) => e.target.files[0] && loadPhoto(e.target.files[0]);
+
+async function loadPhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setStatus("Please use a JPG, PNG or WEBP photo.", true);
+  const img = await loadImage(URL.createObjectURL(file));
+  // shrink to max 1536px and re-encode as JPEG so the upload stays small
+  const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+  const url = URL.createObjectURL(blob);
+  photo = { blob, url, img: await loadImage(url) };
+  $("thumb").src = url; drop.classList.add("has");
+  setStatus("");
+}
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function blobToBase64(blob) {
+  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
+}
+
+// ------------------------------------------------------------ api
+async function api(path, key, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { "content-type": "application/json", "x-magic-hour-key": key, ...(opts.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function validate(needKey) {
+  if (!photo) return "Add a product photo first.";
+  if (!val("product")) return "Add your product name.";
+  if (!val("benefit")) return "Add the main benefit.";
+  if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
+  return null;
+}
+
+function jobRow(i, name) {
+  const el = document.createElement("div");
+  el.className = "job";
+  el.innerHTML = `<span>Scene ${i + 1} · ${name}</span><span class="st">waiting</span>`;
+  $("jobs").appendChild(el);
+  return (text, cls = "") => { const st = el.querySelector(".st"); st.textContent = text; st.className = "st " + cls; };
+}
+
+async function loadVideo(url) {
+  // Try the CDN directly; if it blocks cross-origin use, go through our proxy.
+  let blob;
+  try {
+    const r = await fetch(url, { mode: "cors" });
+    if (!r.ok) throw 0;
+    blob = await r.blob();
+  } catch {
+    const r = await fetch("/api/video?url=" + encodeURIComponent(url));
+    if (!r.ok) throw new Error("Couldn't download a finished clip.");
+    blob = await r.blob();
+  }
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.src = URL.createObjectURL(blob);
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("A clip couldn't be played.")); });
+  return { type: "video", el: v, dur: v.duration || SECONDS, blob };
+}
+
+async function generate(demo) {
+  if (busy) return;
+  const problem = validate(!demo);
+  if (problem) return setStatus(problem, true);
+  busy = true; $("go").disabled = $("demo").disabled = true;
+  $("key").type = "password"; $("showkey").textContent = "Show";   // keep the key hidden while working
+  $("jobs").innerHTML = ""; $("downloads").style.display = "none"; $("downloads").innerHTML = "";
+  $("stats").style.display = "none";
+  const t0 = performance.now();
+  const n = +$("count").value, motion = $("motion").value, action = val("action");
+  const angles = ANGLES.slice(0, n);
+  let scenes = [], credits = 0;
+
+  try {
+    if (demo) {
+      setStatus("Free demo: faking the motion with a zoom. No credits used.");
+      scenes = angles.map(() => ({ type: "image", img: photo.img, dur: SECONDS }));
+    } else {
+      const key = val("key");
+      setStatus("Uploading your photo to Magic Hour…"); setBar(0.05);
+      const { file_path } = await api("/api/upload", key, {
+        method: "POST", body: JSON.stringify({ image: await blobToBase64(photo.blob), ext: "jpg" }),
+      });
+
+      setStatus("Starting Magic Hour jobs…"); setBar(0.1);
+      const jobs = [];
+      for (const [i, a] of angles.entries()) {
+        const row = jobRow(i, a.key);
+        let prompt = (motion === "bold" ? a.bold : a.subtle) + KEEP;
+        if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
+        const j = await api("/api/create", key, {
+          method: "POST",
+          body: JSON.stringify({ file_path, prompt, seconds: SECONDS, model: $("model").value,
+            resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}` }),
+        });
+        row("queued"); jobs.push({ ...j, row, done: false });
+      }
+
+      setStatus("Magic Hour is generating your clips (usually 1–4 minutes)…");
+      const deadline = Date.now() + 12 * 60 * 1000;
+      while (jobs.some((j) => !j.done)) {
+        if (Date.now() > deadline) throw new Error("This is taking too long. Check your Magic Hour dashboard.");
+        await sleep(4000);
+        for (const j of jobs.filter((x) => !x.done)) {
+          const s = await api("/api/status?id=" + encodeURIComponent(j.id), key);
+          if (s.status === "complete" && s.url) {
+            j.row("downloading…"); j.clip = await loadVideo(s.url); j.credits = s.credits_charged || j.credits_charged;
+            j.done = true; j.row(`done · ${j.credits} credits`, "ok");
+          } else if (s.status === "error" || s.status === "canceled") {
+            j.done = true; j.failed = true; j.row(s.error || s.status, "err");
+          } else j.row(s.status);
+        }
+        setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / jobs.length));
+      }
+      scenes = jobs.filter((j) => j.clip).map((j) => j.clip);
+      credits = jobs.reduce((s, j) => s + (j.failed ? 0 : (j.credits || 0)), 0);
+      if (!scenes.length) throw new Error("No clips were generated, so no ad could be made.");
+    }
+
+    setStatus("Editing your ad (it plays while it records)…");
+    const ad = await renderStory(scenes, (p) => setBar((demo ? 0 : 0.7) + (demo ? 1 : 0.3) * p));
+    setBar(1);
+    showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo);
+    setStatus(demo ? "Demo done. Add your API key for real AI motion." : "Done! Download your ad below.");
+  } catch (e) {
+    console.error(e);
+    setStatus(e.message || "Something went wrong.", true);
+  } finally {
+    busy = false; $("go").disabled = $("demo").disabled = false;
+  }
+}
+$("go").onclick = () => generate(false);
+$("demo").onclick = () => generate(true);
+
+// ------------------------------------------------------------ editor (canvas)
+const XF = 0.4, HOLD = 2.4, YELLOW = "#ffd60a";
+const FONT = (px) => `900 ${Math.round(px * S)}px "Arial Black","Segoe UI Black",Impact,system-ui,sans-serif`;
+
+function richLines(text, maxW, px) {
+  ctx.font = FONT(px);
+  const words = []; let on = false;
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith("*")) on = true;
+    const w = tok.replace(/\*/g, "");
+    words.push({ w, hl: on || /\d/.test(w) });
+    if (tok.length > 1 && tok.endsWith("*")) on = false;
+  }
+  const lines = []; let cur = [], curW = 0; const sp = ctx.measureText(" ").width;
+  for (const wd of words) {
+    const ww = ctx.measureText(wd.w).width;
+    if (cur.length && curW + sp + ww > maxW) { lines.push(cur); cur = []; curW = 0; }
+    curW += (cur.length ? sp : 0) + ww; cur.push(wd);
+  }
+  if (cur.length) lines.push(cur);
+  return lines;
+}
+
+function drawCaption(text, alpha, dy) {
+  const px = 92, y0 = 330 * S + dy;
+  const lines = richLines(text, CW * 0.86, px);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = FONT(px); ctx.textBaseline = "top";
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(10, px / 6) * S; ctx.strokeStyle = "#000";
+  const sp = ctx.measureText(" ").width, lh = px * 1.18 * S;
+  lines.forEach((line, i) => {
+    const total = line.reduce((s, w) => s + ctx.measureText(w.w).width, 0) + sp * (line.length - 1);
+    let x = (CW - total) / 2;
+    for (const w of line) {
+      ctx.strokeText(w.w, x, y0 + i * lh);
+      ctx.fillStyle = w.hl ? YELLOW : "#fff"; ctx.fillText(w.w, x, y0 + i * lh);
+      x += ctx.measureText(w.w).width + sp;
+    }
+  });
+  ctx.restore();
+}
+
+function wrapPlain(text, maxW) {
+  const out = []; let cur = "";
+  for (const w of text.split(/\s+/)) {
+    const t = cur ? cur + " " + w : w;
+    if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function drawEndCard(alpha, product, cta, offer) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, CW, CH);
+  ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+  let y = 640 * S;
+  ctx.font = FONT(104); ctx.lineWidth = 12 * S; ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
+  for (const l of wrapPlain(product, CW * 0.85)) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 124 * S; }
+  if (offer) {
+    y += 30 * S; ctx.font = FONT(64); ctx.fillStyle = YELLOW; ctx.lineWidth = 8 * S;
+    for (const l of wrapPlain(offer.replace(/\*/g, ""), CW * 0.85)) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 80 * S; }
+  }
+  y += 70 * S;
+  ctx.font = FONT(68); const label = cta.replace(/\*/g, "").toUpperCase();
+  const bw = Math.max(ctx.measureText(label).width + 140 * S, 560 * S), bh = 150 * S;
+  ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.roundRect((CW - bw) / 2, y, bw, bh, bh / 2); ctx.fill();
+  ctx.fillStyle = "#141414"; ctx.textBaseline = "middle"; ctx.fillText(label, CW / 2, y + bh / 2 + 4 * S);
+  ctx.font = `600 ${Math.round(30 * S)}px system-ui,sans-serif`; ctx.fillStyle = "rgba(255,255,255,.8)";
+  ctx.fillText("Made with the Magic Hour API", CW / 2, 1820 * S);
+  ctx.restore();
+}
+
+function drawCover(src, alpha, zoom = 1) {
+  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
+  if (!w || !h) return;
+  const k = Math.max(CW / w, CH / h) * zoom, dw = w * k, dh = h * k;
+  ctx.globalAlpha = alpha; ctx.drawImage(src, (CW - dw) / 2, (CH - dh) / 2, dw, dh); ctx.globalAlpha = 1;
+}
+
+function pickMime() {
+  for (const m of ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+
+async function renderStory(scenes, onProgress) {
+  $("empty").style.display = "none";
+  const product = val("product"), cta = val("cta") || "Shop now", offer = val("offer");
+  const starts = []; let acc = 0;
+  scenes.forEach((s, i) => { starts.push(acc); acc += s.dur - (i < scenes.length - 1 ? XF : 0); });
+  const total = acc + HOLD, endStart = total - HOLD - 0.3;
+
+  const lines = [val("problem") || "You need to *see* this.", val("benefit")];
+  if (val("proof")) lines.push(val("proof"));
+  lines.push(...EXTRA_LINES);
+  const spans = scenes.length === 1
+    ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
+    : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
+  const caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => ({ text: lines[i] || lines.at(-1), a, b: b - 0.05 }));
+
+  const mime = pickMime();
+  const stream = canvas.captureStream(30);
+  const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 }) : null;
+  const chunks = [];
+  if (rec) { rec.ondataavailable = (e) => e.data.size && chunks.push(e.data); rec.start(250); }
+
+  scenes.forEach((s) => { if (s.type === "video") { s.el.pause(); s.el.currentTime = 0; s._started = false; } });
+
+  await new Promise((resolve) => {
+    const t0 = performance.now();
+    const frame = () => {
+      const t = (performance.now() - t0) / 1000;
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
+      scenes.forEach((s, i) => {
+        const local = t - starts[i];
+        if (local < 0) return;
+        const next = starts[i + 1];
+        if (next !== undefined && t > next + XF) return;            // fully covered by next scene
+        const alpha = i > 0 ? Math.min(1, local / XF) : 1;
+        if (s.type === "video") {
+          if (!s._started) { s._started = true; s.el.play().catch(() => {}); }
+          drawCover(s.el, alpha);
+        } else {
+          drawCover(s.img, alpha, 1 + 0.15 * Math.min(local, s.dur) / s.dur);
+        }
+      });
+      for (const c of caps) {
+        if (t < c.a || t > c.b) continue;
+        const fin = Math.min(1, (t - c.a) / 0.25), fout = Math.min(1, (c.b - t) / 0.25);
+        const slide = t - c.a < 0.3 ? 60 * S * (1 - (t - c.a) / 0.3) : 0;
+        drawCaption(c.text, Math.min(fin, fout), slide);
+      }
+      if (t >= endStart) drawEndCard(Math.min(1, (t - endStart) / 0.25), product, cta, offer);
+      onProgress(Math.min(1, t / total));
+      if (t < total) requestAnimationFrame(frame); else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+
+  if (!rec) return null;
+  await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  const type = mime.split(";")[0];
+  return { blob: new Blob(chunks, { type }), ext: type === "video/mp4" ? "mp4" : "webm", seconds: total };
+}
+
+function showResults(ad, scenes, credits, secs, demo) {
+  const d = $("downloads"); d.innerHTML = ""; d.style.display = "flex";
+  const slug = (val("product") || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (ad) {
+    const a = document.createElement("a");
+    a.className = "dl-main"; a.href = URL.createObjectURL(ad.blob);
+    a.download = `${slug}-ad.${ad.ext}`; a.textContent = `Download ad (${ad.ext.toUpperCase()})`;
+    d.appendChild(a);
+  } else {
+    d.insertAdjacentHTML("beforeend", `<div class="hint">Your browser can't record video. Try Chrome or Edge.</div>`);
+  }
+  scenes.forEach((s, i) => {
+    if (s.type !== "video") return;
+    const a = document.createElement("a");
+    a.className = "ghost small"; a.style.borderRadius = "10px"; a.style.color = "var(--text)";
+    a.href = URL.createObjectURL(s.blob); a.download = `${slug}-clip-${i + 1}.mp4`;
+    a.textContent = `Raw Magic Hour clip ${i + 1}`; d.appendChild(a);
+  });
+  const st = $("stats"); st.style.display = "block";
+  st.innerHTML = demo
+    ? `<b>Demo</b>: ${scenes.length} scenes, 0 credits. Real runs use Magic Hour for the motion.`
+    : `<b>1 photo → ${scenes.length}-scene ad</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
+  if (ad && ad.ext === "webm") d.insertAdjacentHTML("beforeend",
+    `<div class="hint">Your browser saved a WEBM file. TikTok and Instagram accept it, or convert it to MP4 if needed.</div>`);
+}
+</script>
+</body>
+</html>
