@@ -1,0 +1,3 @@
+magic_hour
+pillow>=10.1
+imageio-ffmpeg
