@@ -70,9 +70,10 @@ const SCHEMA = {
     hooks:    { type: "array", items: { type: "string" }, description: "3 different scroll-stopping opening lines, max 60 chars each." },
     benefits: { type: "array", items: { type: "string" }, description: "3 different benefit lines, max 50 chars each." },
     cta:      { type: "string", description: "Button text, max 18 chars." },
+    script:   { type: "string", description: "What an on-camera presenter says to open the ad: 1-2 short spoken sentences, max 22 words, no *stars*." },
     scenes:   { type: "array", items: { type: "string", enum: SCENES }, description: "The 3 camera moves that would show this product best." },
   },
-  required: ["product", "category", "feature", "audience", "hooks", "benefits", "cta", "scenes"],
+  required: ["product", "category", "feature", "audience", "hooks", "benefits", "cta", "scenes", "script"],
 };
 
 function schemaFor(kind) {
@@ -97,6 +98,8 @@ function prompt({ kind, product, feature, audience }) {
     "Rules:",
     "- Put *stars* around the 1-2 most important words in each hook and benefit, e.g. 'Back *sore* after gaming?'.",
     "- Hooks: one problem question, one 'POV:'/curiosity line, one direct line. Punchy, no hashtags, no emoji.",
+    "- Script: casual and natural, like a creator talking to camera: open with the first hook's idea, then the main benefit.",
+    "  The presenter is AI-generated, so they must NOT claim personal experience ('I've used this for months', 'my back stopped hurting').",
     "- NEVER invent facts: no ratings, review counts, prices, discounts, awards, durations or specs you can't see in the photo or weren't told.",
     "- Plain everyday words. Respect the character limits.",
     "- Scenes, pick the 3 that suit this image best: " + Object.entries(K.scenes).map(([k, d]) => `${k}=${d}`).join(", ") + ".",
@@ -133,7 +136,7 @@ async function askGemini(key, image, info) {
         body: JSON.stringify({
           contents: [{ role: "user", parts: [
             { inline_data: { mime_type: "image/jpeg", data: image } },
-            { text: prompt(info) + (a.schema ? "" : "\nReply with only a JSON object with keys: product, category, feature, audience, hooks (array of 3), benefits (array of 3), cta, scenes (array of 3).") },
+            { text: prompt(info) + (a.schema ? "" : "\nReply with only a JSON object with keys: product, category, feature, audience, hooks (array of 3), benefits (array of 3), cta, scenes (array of 3), script.") },
           ] }],
           generationConfig,
         }),
@@ -182,15 +185,15 @@ function mockAnswer(info) {
     product: { product: "Eureka Gaming Chair", category: "gaming", feature: "ergonomic racing-style seat", audience: "pc gamers",
       hooks: ["Back *sore* after gaming?", "POV: your setup finally looks *pro*.", "Your chair is holding you *back*."],
       benefits: ["Comfort for *long* sessions", "Built for *serious* gamers", "Level up your *whole* setup"],
-      cta: "Shop now", scenes: ["spin", "lifestyle", "reveal"] },
+      cta: "Shop now", scenes: ["spin", "lifestyle", "reveal"], script: "Back sore after gaming? This chair is built for long sessions." },
     service: { product: "Sparkle Home Cleaning", category: "other", feature: "same-day deep cleaning", audience: "busy families",
       hooks: ["No time to *clean* this weekend?", "POV: you come home to a *spotless* house.", "Let the *pros* handle it."],
       benefits: ["Your weekends, *back*", "A *spotless* home, zero effort", "Friendly, *careful* cleaners"],
-      cta: "Book now", scenes: ["svc_life", "svc_reveal", "svc_pushin"] },
+      cta: "Book now", scenes: ["svc_life", "svc_reveal", "svc_pushin"], script: "No time to clean this weekend? Let the pros make your home spotless." },
     website: { product: "PlanIt Budget App", category: "other", feature: "tracks every expense automatically", audience: "young adults",
       hooks: ["Where does your money *go*?", "POV: you finally *stick* to a budget.", "Budgeting, but *actually* easy."],
       benefits: ["Every expense in *one* place", "See your money at a *glance*", "Set up in *minutes*"],
-      cta: "Try it free", scenes: ["web_pushin", "web_scroll", "web_glow"] },
+      cta: "Try it free", scenes: ["web_pushin", "web_scroll", "web_glow"], script: "Ever wonder where your money goes? This app puts every expense in one place." },
   }[info.kind];
   return { ...base, product: info.product || base.product };
 }
@@ -222,6 +225,7 @@ export default route({
       hooks: list(raw.hooks, 70),
       benefits: list(raw.benefits, 70),
       cta: clip(raw.cta, 24) || "Shop now",
+      script: clip(String(raw.script || "").replace(/\*/g, ""), 300),
       scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => s in KINDS[info.kind].scenes))].slice(0, 4),
       left,
     };

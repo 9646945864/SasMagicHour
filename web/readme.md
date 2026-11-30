@@ -6,6 +6,8 @@ Drop one photo, describe what you sell, paste **your own** [Magic Hour API](http
 - **One short ad per scene** (on by default): that scene's clip with its own hook, benefit, and the end card. These cost no extra credits, so 3 scenes give you 4 ads.
 - Each raw clip
 
+**🎤 Talking presenter (optional, extra credits):** the ad can open with a person saying your hook out loud, made with Magic Hour's [AI UGC Ad Generator](https://docs.magichour.ai/api-reference/video-projects/ai-ugc-ad-generator). Either Magic Hour's AI Image Editor creates a person with your product from your photo, or you upload your own photo of a person. Gemini (if set up) drafts the script. The presenter is kept at normal speed, their voice is recorded into the ad, and their words become the captions. Don't have an AI presenter claim personal experience ("I've used this for a year"): that's a fake testimonial.
+
 Two editing styles, both done in the browser at no extra cost:
 - **⚡ Punchy** (default): captions pop in 1 to 3 words at a time, clips play 1.25× faster, jump-cut zoom punches every ~1.3 s, hard cuts with a zoom and flash, and an end card that bounces in with a pulsing button
 - **🌊 Smooth**: calm crossfades and full-sentence captions
@@ -80,8 +82,8 @@ On Windows PowerShell, use `$env:MH_MOCK=1; node dev.mjs` for mock mode.
 | `index.html` | the whole UI plus the in-browser video editor |
 | `api/_mh.js` | shared Magic Hour helpers and error messages |
 | `api/upload.js` | uploads the photo to Magic Hour |
-| `api/create.js` | starts one image-to-video job |
-| `api/status.js` | checks a job and returns the download URL |
+| `api/create.js` | starts one Magic Hour job: image-to-video scene, AI Image Editor (presenter photo), or AI UGC Ad (talking presenter) |
+| `api/status.js` | checks a video or image job and returns the download URL |
 | `api/video.js` | serves finished clips from this site so the browser can edit them |
 | `api/suggest.js` | asks Gemini to fill in the form from the photo (uses `GEMINI_API_KEY`) |
 | `dev.mjs` | local server, with an optional fake Magic Hour backend |

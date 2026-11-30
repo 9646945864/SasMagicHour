@@ -1,13 +1,7 @@
 // GET ?url=<magic hour download url>  ->  the video bytes, served from this site.
 // Lets the browser edit the clip on a <canvas> even if Magic Hour's CDN doesn't send CORS
 // headers. Only Magic Hour hosts are allowed, so this can't be used as an open proxy.
-import { route, query, HttpError } from "./_mh.js";
-
-function allowed(u) {
-  if (process.env.MH_MOCK && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) return true;
-  return u.protocol === "https:" &&
-    (u.hostname === "magichour.ai" || u.hostname.endsWith(".magichour.ai"));
-}
+import { route, query, allowedMediaUrl as allowed, HttpError } from "./_mh.js";
 
 export default route({
   GET: async (req, res) => {

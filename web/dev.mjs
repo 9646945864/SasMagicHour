@@ -15,34 +15,45 @@ for (const name of ["upload", "create", "status", "video", "suggest"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
 }
 
-// ---- mock Magic Hour (only with MH_MOCK=1)
+// ---- mock Magic Hour (only with MH_MOCK=1). Needs ffmpeg (set FFMPEG=path if it isn't on PATH).
 const mockPolls = new Map();
-let mockClip = null;
-function getMockClip() {
-  if (mockClip) return mockClip;
-  const out = "/tmp/mock_clip.mp4";
-  if (!existsSync(out)) {
-    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i",
-      "testsrc2=size=480x854:rate=30:duration=5", "-pix_fmt", "yuv420p", out]);
-  }
-  return (mockClip = out);
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+const TMP = (await import("node:os")).tmpdir();
+const mockFiles = {};
+function mockFile(name, args) {
+  if (mockFiles[name]) return mockFiles[name];
+  const out = `${TMP}/photo_to_ads_${name}`;
+  if (!existsSync(out)) execFileSync(FFMPEG, ["-v", "error", "-y", ...args, out]);
+  return (mockFiles[name] = out);
 }
+const getMockClip = () => mockFile("clip.mp4", ["-f", "lavfi", "-i", "testsrc2=size=480x854:rate=30:duration=5", "-pix_fmt", "yuv420p"]);
+// fake "talking presenter": moving test pattern plus a tone, so the audio path can be tested
+const getMockTalk = () => mockFile("talk.mp4", ["-f", "lavfi", "-i", "testsrc=size=480x854:rate=30:duration=4",
+  "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"]);
+const getMockImg = () => mockFile("presenter.jpg", ["-f", "lavfi", "-i", "color=c=0x3355aa:size=576x1024", "-frames:v", "1"]);
 async function mock(req, res, url) {
   const send = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
   if (url.pathname === "/mock/v1/files/upload-urls")
     return send({ items: [{ upload_url: `http://localhost:${PORT}/mock/put/x.jpg`, expires_at: "", file_path: "api-assets/mock/x.jpg" }] });
   if (url.pathname.startsWith("/mock/put/")) { req.resume(); return req.on("end", () => send({})); }
-  if (url.pathname === "/mock/v1/image-to-video")
-    return send({ id: "mock" + Math.random().toString(36).slice(2, 10), credits_charged: 120 });
-  if (url.pathname.startsWith("/mock/v1/video-projects/")) {
+  const newId = (p) => p + Math.random().toString(36).slice(2, 10);
+  if (url.pathname === "/mock/v1/image-to-video") return send({ id: newId("mock"), credits_charged: 120 });
+  if (url.pathname === "/mock/v1/ai-ugc-ad") return send({ id: newId("mockugc"), credits_charged: 300 });
+  if (url.pathname === "/mock/v1/ai-image-editor") return send({ id: newId("mockimg"), credits_charged: 50 });
+  if (url.pathname.startsWith("/mock/v1/video-projects/") || url.pathname.startsWith("/mock/v1/image-projects/")) {
     const id = url.pathname.split("/").pop(), n = (mockPolls.get(id) || 0) + 1;
     mockPolls.set(id, n);
-    return send(n < 2 ? { id, status: "rendering", credits_charged: 120, downloads: [] }
-      : { id, status: "complete", credits_charged: 120, downloads: [{ url: `http://localhost:${PORT}/mock/clip.mp4` }] });
+    const file = id.startsWith("mockimg") ? "presenter.jpg" : id.startsWith("mockugc") ? "talk.mp4" : "clip.mp4";
+    const credits = id.startsWith("mockimg") ? 50 : id.startsWith("mockugc") ? 300 : 120;
+    return send(n < 2 ? { id, status: "rendering", credits_charged: credits, downloads: [] }
+      : { id, status: "complete", credits_charged: credits, downloads: [{ url: `http://localhost:${PORT}/mock/${file}` }] });
   }
-  if (url.pathname === "/mock/clip.mp4") {
-    res.writeHead(200, { "content-type": "video/mp4" });
-    return res.end(await readFile(getMockClip()));
+  const files = { "/mock/clip.mp4": [getMockClip, "video/mp4"], "/mock/talk.mp4": [getMockTalk, "video/mp4"],
+    "/mock/presenter.jpg": [getMockImg, "image/jpeg"] };
+  if (files[url.pathname]) {
+    const [get, type] = files[url.pathname];
+    res.writeHead(200, { "content-type": type });
+    return res.end(await readFile(get()));
   }
   send({ message: "not found" }, 404);
 }

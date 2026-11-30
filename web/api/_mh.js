@@ -42,6 +42,25 @@ export async function mh(key, path, { method = "GET", body } = {}) {
   return data;
 }
 
+// Only Magic Hour's own hosts (and localhost in mock mode), so routes can't become open proxies.
+export function allowedMediaUrl(u) {
+  if (process.env.MH_MOCK && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) return true;
+  return u.protocol === "https:" &&
+    (u.hostname === "magichour.ai" || u.hostname.endsWith(".magichour.ai"));
+}
+
+// Upload bytes to Magic Hour storage and return the file_path that other endpoints accept.
+export async function uploadBytes(key, bytes, ext) {
+  const { items } = await mh(key, "/v1/files/upload-urls", {
+    method: "POST",
+    body: { items: [{ type: "image", extension: ext }] },
+  });
+  if (!items?.[0]?.upload_url) throw new HttpError(502, "Magic Hour didn't return an upload URL.");
+  const put = await fetch(items[0].upload_url, { method: "PUT", body: bytes });
+  if (!put.ok) throw new HttpError(502, `Upload to Magic Hour failed (${put.status}).`);
+  return items[0].file_path;
+}
+
 // Read the JSON body whether or not the platform already parsed it.
 export async function readJson(req) {
   if (req.body !== undefined && req.body !== null && req.body !== "") {

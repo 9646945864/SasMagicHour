@@ -25,6 +25,8 @@
   .num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-grid;place-items:center;font-size:13px;font-weight:800}
   label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
   label b{color:var(--text);font-weight:600}
+  textarea{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;resize:vertical}
+  textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
   input,select{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit}
   input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -185,6 +187,29 @@
       </div>
 
       <div class="part">
+        <div class="part-h"><b>🎤 Talking presenter</b><span>Magic Hour AI UGC: a person says your hook out loud, then the ad cuts to your scenes</span></div>
+        <label class="check"><input type="checkbox" id="ugcOn"> Open the ad with a talking presenter <span class="hint">(uses extra credits)</span></label>
+        <div id="ugcBox" style="display:none">
+          <div class="chips" id="ugcSrc" role="radiogroup" aria-label="Presenter photo">
+            <button type="button" class="chip on" data-src="ai" role="radio" aria-checked="true">✨ AI creates a person with your product</button>
+            <button type="button" class="chip" data-src="upload" role="radio" aria-checked="false">📷 Use my own photo of a person</button>
+          </div>
+          <div id="ugcUploadRow" style="display:none;margin-top:10px">
+            <input type="file" id="ugcFile" accept="image/*">
+            <div class="hint">A clear, front-facing photo of a real person (ideally with your product). Only use photos of people who agreed to appear in your ad.</div>
+          </div>
+          <label for="ugcScript">What the presenter says <span class="hint" id="ugcLen"></span></label>
+          <textarea id="ugcScript" rows="3" maxlength="300" placeholder="Back sore after gaming? This chair is built for long sessions."></textarea>
+          <div class="hint">Keep it to 1–2 short sentences. Describe the product; don't have the AI person claim things they haven't done ("I've used this for a year"), since that's a fake testimonial.</div>
+          <div class="row">
+            <div><label for="ugcModel">Presenter model</label>
+              <select id="ugcModel"><option value="ltx-2.5">ltx-2.5 (cheapest)</option><option value="kling-3.0">kling-3.0</option><option value="veo3.1">veo3.1 (most realistic)</option></select></div>
+            <div><label>&nbsp;</label><div class="hint" id="ugcInfo">Free demo shows a placeholder for this clip.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="part">
         <div class="part-h"><b>Editing style</b><span>free: done in your browser, no extra credits</span></div>
         <div class="chips" id="styles"></div>
       </div>
@@ -304,8 +329,9 @@ const STYLES = {
 let STYLE = "punchy";
 function updateEstimate() {
   const n = chosenScenes.length, r = RATES[$("model").value + "|" + $("resolution").value];
+  const ugc = $("ugcOn")?.checked ? " + talking presenter (see Magic Hour pricing)" : "";
   $("estimate").textContent = !n ? "pick at least 1 scene"
-    : r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing";
+    : (r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing") + ugc;
 }
 ["model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
 
@@ -346,6 +372,16 @@ async function loadPhoto(file) {
   $("thumb").src = url; drop.classList.add("has");
   setStatus("");
   preview("problem");
+}
+// any photo -> JPEG blob, max 1536 px (keeps uploads small)
+async function shrinkToJpeg(file) {
+  const img = await loadImage(URL.createObjectURL(file));
+  const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
 }
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -550,6 +586,7 @@ async function askAI() {
     if (!val("audience") && s.audience) setField("audience", s.audience);
     if ($("category").value === "auto" && s.category) $("category").value = s.category;
     if (s.cta) setField("cta", s.cta);
+    if (s.script && !val("ugcScript")) { $("ugcScript").value = s.script; updateUgc(); }
     const fit = (s.scenes || []).filter((k) => MOTIONS[k] && kindOf(k) === KIND);
     if (fit.length) chosenScenes = fit.slice(0, 4);
     $("fillhint").textContent = `AI filled this in from your photo. Edit anything. Click again for another combo${
@@ -619,6 +656,56 @@ function setKind(k) {
   renderChips(); renderScenes(); updateEstimate(); preview(lastField);
 }
 document.querySelectorAll("#kinds .kind").forEach((b) => b.onclick = () => setKind(b.dataset.kind));
+
+// ------------------------------------------------------------ talking presenter (Magic Hour AI UGC)
+// The AI Image Editor makes a 9:16 photo of a person with the product, then AI UGC makes them speak.
+const PRESENTER_PROMPT = {
+  product: "a friendly, everyday content creator with this exact product: holding it if it's small, sitting on or standing right next to it if it's large",
+  service: "a friendly person who works at this business, in the setting shown in the photo",
+  website: "a friendly content creator holding up a smartphone that shows this exact screen toward the camera",
+};
+function presenterPrompt() {
+  return `Photorealistic vertical 9:16 selfie-style video frame of ${PRESENTER_PROMPT[KIND]}, looking straight into the camera ` +
+    "mid-sentence with a natural, warm expression, bright natural light, real smartphone-camera look, authentic UGC style. " +
+    "Keep the product, logo and any on-screen text exactly as in the original image. Face and mouth clearly visible. No added text or captions.";
+}
+let ugcSrc = "ai", ugcPhoto = null;   // { blob } when the seller uploads their own presenter photo
+const plainText = (t) => t.replace(/\*/g, "");
+function defaultScript() {
+  if (ai?.script) return ai.script;
+  return [val("problem"), val("benefit")].filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || ".")).join(" ");
+}
+// ~2.6 spoken words a second, plus a beat at the end; Magic Hour takes whole seconds
+function ugcSeconds() {
+  const words = val("ugcScript").split(/\s+/).filter(Boolean).length;
+  return Math.min(10, Math.max(3, Math.ceil(words / 2.6 + 0.8)));
+}
+function updateUgc() {
+  const on = $("ugcOn").checked;
+  $("ugcBox").style.display = on ? "" : "none";
+  if (on && !val("ugcScript")) $("ugcScript").value = defaultScript();
+  $("ugcUploadRow").style.display = ugcSrc === "upload" ? "" : "none";
+  const s = ugcSeconds(), words = val("ugcScript").split(/\s+/).filter(Boolean).length;
+  $("ugcLen").textContent = words ? `(~${s} s clip${words > 24 ? ": long, try trimming it" : ""})` : "";
+  $("ugcInfo").textContent = ugcSrc === "ai"
+    ? "Makes 1 AI image + 1 spoken clip. Check the person and product look right before posting."
+    : "Makes 1 spoken clip from your photo.";
+  updateEstimate();
+}
+$("ugcOn").onchange = updateUgc;
+$("ugcScript").oninput = updateUgc;
+$("ugcModel").onchange = updateUgc;
+document.querySelectorAll("#ugcSrc .chip").forEach((b) => b.onclick = () => {
+  ugcSrc = b.dataset.src;
+  document.querySelectorAll("#ugcSrc .chip").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+  updateUgc();
+});
+$("ugcFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { ugcPhoto = { blob: await shrinkToJpeg(f) }; setStatus(""); }
+  catch { ugcPhoto = null; setStatus("Couldn't open that presenter photo. Try a JPG or a screenshot of it.", true); }
+};
 ["product", "feature", "audience"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(window._rc); window._rc = setTimeout(renderChips, 250); }));
 renderChips(); renderScenes(); renderStyles(); renderColors(); updateEstimate();
 
@@ -673,19 +760,25 @@ function validate(needKey) {
     if (val(id).includes("___")) return "Fill in the ___ blank (or clear that box).";
   if (!val("problem")) $("problem").value = options().problem[0];
   if (!val("benefit")) $("benefit").value = options().benefit[0];
+  if ($("ugcOn").checked) {
+    if (!val("ugcScript")) return "Write what the talking presenter should say (or turn the presenter off).";
+    if (ugcSrc === "upload" && !ugcPhoto) return "Add your presenter photo, or pick \"AI creates a person\".";
+  }
   if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
   return null;
 }
 
-function jobRow(i, name) {
+function jobRow(title) {
   const el = document.createElement("div");
   el.className = "job";
-  el.innerHTML = `<span>Scene ${i + 1} · ${name}</span><span class="st">waiting</span>`;
+  el.innerHTML = `<span></span><span class="st">waiting</span>`;
+  el.firstElementChild.textContent = title;
   $("jobs").appendChild(el);
   return (text, cls = "") => { const st = el.querySelector(".st"); st.textContent = text; st.className = "st " + cls; };
 }
 
-async function loadVideo(url) {
+// withAudio: keep the clip's sound (talking presenter) so it can be recorded into the ad
+async function loadVideo(url, withAudio = false) {
   // Try the CDN directly; if it blocks cross-origin use, go through our proxy.
   let blob;
   try {
@@ -698,10 +791,18 @@ async function loadVideo(url) {
     blob = await r.blob();
   }
   const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.muted = !withAudio; v.playsInline = true; v.preload = "auto";
   v.src = URL.createObjectURL(blob);
   await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("A clip couldn't be played.")); });
-  return { type: "video", el: v, dur: v.duration || SECONDS, blob };
+  return { type: "video", el: v, dur: v.duration || SECONDS, blob, talking: withAudio };
+}
+
+// One shared AudioContext; created on the Generate click so the browser allows sound.
+let AC = null;
+function audioCtx() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
 }
 
 async function generate(demo) {
@@ -715,6 +816,8 @@ async function generate(demo) {
   const t0 = performance.now();
   const action = val("action");
   const angles = chosenScenes.map((k) => ({ key: k, ...MOTIONS[k] }));
+  const ugcOn = $("ugcOn").checked, script = val("ugcScript");
+  if (ugcOn && !demo) audioCtx();   // must start inside the click so the presenter's voice can be recorded
   let scenes = [], names = [], credits = 0;
 
   try {
@@ -722,6 +825,10 @@ async function generate(demo) {
       setStatus("Free demo: faking the motion with a zoom. No credits used.");
       scenes = angles.map(() => ({ type: "image", img: photo.img, dur: SECONDS }));
       names = angles.map((a) => a.label);
+      if (ugcOn) {   // silent placeholder where the talking presenter will go
+        scenes.unshift({ type: "image", img: photo.img, dur: ugcSeconds(), talking: true });
+        names.unshift("Talking presenter (demo placeholder)");
+      }
     } else {
       const key = val("key");
       setStatus("Uploading your photo to Magic Hour…"); setBar(0.05);
@@ -730,47 +837,77 @@ async function generate(demo) {
       });
 
       setStatus("Starting Magic Hour jobs…"); setBar(0.1);
-      const jobs = [];
-      for (const [i, a] of angles.entries()) {
-        const row = jobRow(i, a.label);
+      const jobs = [];   // kind: "scene" | "edit" (presenter photo) | "ugc" (talking clip)
+      const start = async (kind, label, body) => {
+        const row = jobRow(label);
+        try {
+          const j = await api("/api/create", key, { method: "POST", body: JSON.stringify(body) });
+          row("queued"); jobs.push({ ...j, kind, row, label, done: false });
+        } catch (e) {
+          if (kind === "scene") throw e;
+          row(e.message.replace(/^\/api\/create failed \(\d+\):\s*/, ""), "err");   // presenter is optional: keep going
+        }
+      };
+      const ugcBody = (img) => ({ type: "ugc", ...img, script, seconds: ugcSeconds(), model: $("ugcModel").value,
+        resolution: $("resolution").value, name: `photo-to-ads ${val("product")} presenter` });
+
+      if (ugcOn) {
+        if (ugcSrc === "upload") {
+          const up = await api("/api/upload", key, { method: "POST",
+            body: JSON.stringify({ image: await blobToBase64(ugcPhoto.blob), ext: "jpg" }) });
+          await start("ugc", "Talking presenter", ugcBody({ file_path: up.file_path }));
+        } else {
+          await start("edit", "Presenter photo (AI image edit)", { type: "edit", file_path, prompt: presenterPrompt(),
+            name: `photo-to-ads ${val("product")} presenter photo` });
+        }
+      }
+      for (const a of angles) {
         let prompt = a.prompt + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
-        const j = await api("/api/create", key, {
-          method: "POST",
-          body: JSON.stringify({ file_path, prompt, seconds: SECONDS, model: $("model").value,
-            resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}` }),
-        });
-        row("queued"); jobs.push({ ...j, row, label: a.label, done: false });
+        await start("scene", `Scene · ${a.label}`, { file_path, prompt, seconds: SECONDS, model: $("model").value,
+          resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}` });
       }
 
       setStatus("Magic Hour is generating your clips (usually 1–4 minutes)…");
-      const deadline = Date.now() + 12 * 60 * 1000;
+      const deadline = Date.now() + 15 * 60 * 1000;
       while (jobs.some((j) => !j.done)) {
         if (Date.now() > deadline) throw new Error("This is taking too long. Check your Magic Hour dashboard.");
         await sleep(4000);
         for (const j of jobs.filter((x) => !x.done)) {
-          const s = await api("/api/status?id=" + encodeURIComponent(j.id), key);
+          const s = await api(`/api/status?id=${encodeURIComponent(j.id)}${j.kind === "edit" ? "&type=image" : ""}`, key);
+          j.credits = s.credits_charged || j.credits_charged;
           if (s.status === "complete" && s.url) {
-            j.row("downloading…"); j.clip = await loadVideo(s.url); j.credits = s.credits_charged || j.credits_charged;
-            j.done = true; j.row(`done · ${j.credits} credits`, "ok");
+            j.done = true;
+            if (j.kind === "edit") {
+              // presenter photo ready: now make them talk
+              j.row(`done · ${j.credits} credits`, "ok");
+              await start("ugc", "Talking presenter", ugcBody({ image_url: s.url }));
+            } else {
+              j.row("downloading…"); j.clip = await loadVideo(s.url, j.kind === "ugc");
+              j.row(`done · ${j.credits} credits`, "ok");
+            }
           } else if (s.status === "error" || s.status === "canceled") {
             j.done = true; j.failed = true; j.row(s.error || s.status, "err");
           } else j.row(s.status);
         }
-        setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / jobs.length));
+        setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / Math.max(jobs.length, 1)));
       }
-      scenes = jobs.filter((j) => j.clip).map((j) => j.clip);
-      names = jobs.filter((j) => j.clip).map((j) => j.label);
+      // talking presenter first, then the product scenes
+      const got = [...jobs.filter((j) => j.kind === "ugc" && j.clip), ...jobs.filter((j) => j.kind === "scene" && j.clip)];
+      scenes = got.map((j) => j.clip);
+      names = got.map((j) => j.label.replace(/^Scene · /, ""));
       credits = jobs.reduce((s, j) => s + (j.failed ? 0 : (j.credits || 0)), 0);
-      if (!scenes.length) throw new Error("No clips were generated, so no ad could be made.");
+      if (!scenes.some((s) => !s.talking)) throw new Error("No scene clips were generated, so no ad could be made.");
     }
 
     // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
     const makeSingles = $("singles").checked && scenes.length > 1;
     const parts = 1 + (makeSingles ? scenes.length : 0), b0 = demo ? 0 : 0.7, bw = demo ? 1 : 0.3;
     const stepBar = (k) => (p) => setBar(b0 + bw * (k + p) / parts);
-    setStatus(makeSingles ? `Editing ad 1 of ${parts}: the story ad (it plays while it records)…`
-      : "Editing your ad (it plays while it records)…");
+    // browsers pause drawing in background tabs, which would make the recording choppy
+    const KEEP_OPEN = " Keep this tab open and in front until it's done.";
+    setStatus((makeSingles ? `Editing ad 1 of ${parts}: the story ad (it plays while it records)…`
+      : "Editing your ad (it plays while it records)…") + KEEP_OPEN);
     const ad = await renderStory(scenes, stepBar(0));
     const singles = [];
     if (makeSingles) {
@@ -778,14 +915,19 @@ async function generate(demo) {
       const hooks = uniq([val("problem"), ...options().problem]);
       const bens = uniq([val("benefit"), ...options().benefit]);
       for (const [i, s] of scenes.entries()) {
-        setStatus(`Editing ad ${i + 2} of ${parts}: short ad for ${names[i]}…`);
-        const one = await renderStory([s], stepBar(i + 1), [hooks[i % hooks.length], bens[i % bens.length]]);
+        setStatus(`Editing ad ${i + 2} of ${parts}: short ad for ${names[i]}…` + KEEP_OPEN);
+        // the talking clip's captions are what the presenter says
+        const words = s.talking ? [script] : [hooks[i % hooks.length], bens[i % bens.length]];
+        const one = await renderStory([s], stepBar(i + 1), words);
         if (one) singles.push({ ...one, name: names[i] });
       }
     }
     setBar(1);
     showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo, singles);
-    setStatus(demo ? "Demo done. Add your API key for real AI motion." : "Done! Download your ad below.");
+    const missed = ugcOn && !demo && !scenes[0].talking;
+    setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".")
+      : missed ? "Done, but the talking presenter didn't work this time (see the list above), so the ad starts with your scenes."
+      : "Done! Download your ad below." + (ugcOn ? " Check the presenter and what they say before posting." : ""), missed);
   } catch (e) {
     console.error(e);
     setStatus(e.message || "Something went wrong.", true);
@@ -923,8 +1065,11 @@ function chunkCaption(text) {
   return out;
 }
 
-function pickMime() {
-  for (const m of ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"])
+function pickMime(withAudio = false) {
+  const list = withAudio
+    ? ["video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  for (const m of list)
     if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
   return "";
 }
@@ -935,18 +1080,21 @@ async function renderStory(scenes, onProgress, custom = null) {
   const product = val("product"), cta = val("cta") || "Shop now", offer = val("offer");
   // Punchy: clips play faster, hard cuts instead of slow crossfades, a shorter end card.
   const P = STYLE === "punchy", SPEED = P ? 1.25 : 1, xf = P ? 0.12 : XF, hold = P ? 2.0 : HOLD;
-  const durs = scenes.map((s) => s.dur / SPEED);
+  const speedOf = (s) => (s.talking ? 1 : SPEED);   // never speed up someone talking
+  const durs = scenes.map((s) => s.dur / speedOf(s));
   const starts = []; let acc = 0;
   scenes.forEach((s, i) => { starts.push(acc); acc += durs[i] - (i < scenes.length - 1 ? xf : 0); });
   const total = acc + hold, endStart = total - hold - 0.3;
 
   let lines = custom;
   if (!lines) {
-    lines = [val("problem"), val("benefit")];
+    // with a talking presenter first, their words caption the first scene and the hook isn't repeated
+    lines = scenes[0]?.talking ? [val("ugcScript"), val("benefit")] : [val("problem"), val("benefit")];
     if (val("proof")) lines.push(val("proof"));
     lines.push(...options().benefit.filter((t) => t !== val("benefit")));
   }
-  const spans = scenes.length === 1
+  const spans = scenes.length === 1 && lines.length === 1 ? [[0.1, endStart]]
+    : scenes.length === 1
     ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
     : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
   const caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => {
@@ -954,14 +1102,25 @@ async function renderStory(scenes, onProgress, custom = null) {
     return { text, a, b: b - 0.05, chunks: chunkCaption(text) };
   });
 
-  const mime = pickMime();
+  // sound: route talking clips through Web Audio into the recording (not to the speakers)
+  const talkers = scenes.filter((s) => s.talking && s.type === "video");
+  let dest = null;
+  if (talkers.length && AC) {
+    dest = AC.createMediaStreamDestination();
+    for (const s of talkers) {
+      s._node ||= AC.createMediaElementSource(s.el);   // allowed only once per element, so keep it
+      s._node.disconnect(); s._node.connect(dest);
+    }
+  }
+  const mime = pickMime(!!dest);
   const stream = canvas.captureStream(30);
+  if (dest) dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
   const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 }) : null;
   const chunks = [];
   if (rec) { rec.ondataavailable = (e) => e.data.size && chunks.push(e.data); rec.start(250); }
 
   scenes.forEach((s) => {
-    if (s.type === "video") { s.el.pause(); s.el.currentTime = 0; s.el.playbackRate = SPEED; s._started = false; }
+    if (s.type === "video") { s.el.pause(); s.el.currentTime = 0; s.el.playbackRate = speedOf(s); s._started = false; }
   });
 
   await new Promise((resolve) => {
@@ -1015,8 +1174,10 @@ async function renderStory(scenes, onProgress, custom = null) {
     requestAnimationFrame(frame);
   });
 
+  talkers.forEach((s) => s.el.pause());
   if (!rec) return null;
   await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  talkers.forEach((s) => s._node?.disconnect());
   const type = mime.split(";")[0];
   return { blob: new Blob(chunks, { type }), ext: type === "video/mp4" ? "mp4" : "webm", seconds: total };
 }
