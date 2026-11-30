@@ -1,0 +1,144 @@
+// POST { image: <base64 jpeg>, product?, feature?, audience? }  ->  ad copy suggestions
+// Looks at the product photo with Gemini and drafts the form: name, category, hooks,
+// benefits, button and scenes. Never writes proof lines or offers (those must be true).
+//
+// Uses the SITE OWNER's key from the GEMINI_API_KEY environment variable, so visitors
+// don't need one. Each visitor gets SUGGEST_LIMIT suggestions per day (default 5).
+import { route, readJson, HttpError } from "./_mh.js";
+
+const MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const LIMIT = () => Number(process.env.SUGGEST_LIMIT || 5);
+const DAY = 24 * 60 * 60 * 1000;
+
+const CATEGORIES = ["gaming", "beauty", "food", "fitness", "fashion", "home", "tech", "pets", "kids", "other"];
+const SCENES = ["spin", "orbit", "reveal", "lifestyle", "closeup", "float", "drop", "pushin"];
+
+// ---- per-visitor cap
+// Kept in memory, so it's per server instance and resets when Vercel recycles the
+// function. Good enough to stop casual overuse; set a spend cap in Google AI Studio too.
+const hits = new Map();   // ip -> { n, reset }
+function checkLimit(req) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "?").split(",")[0].trim();
+  const now = Date.now();
+  let h = hits.get(ip);
+  if (!h || now > h.reset) h = { n: 0, reset: now + DAY };
+  if (h.n >= LIMIT()) {
+    throw new HttpError(429, "You've used today's free AI suggestions. Pick from the ideas below instead.");
+  }
+  h.n++;
+  hits.set(ip, h);
+  if (hits.size > 5000) for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+  return { left: LIMIT() - h.n, refund: () => { h.n = Math.max(0, h.n - 1); } };
+}
+
+// Only answer requests coming from this site's own page.
+function checkOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return;   // same-origin GETs and curl; POSTs from browsers always send it
+  let host;
+  try { host = new URL(origin).host; } catch { host = ""; }
+  if (host !== req.headers.host) throw new HttpError(403, "Not allowed.");
+}
+
+const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    product:  { type: "string", description: "Short product name, max 40 chars. Use the brand/name visible on the product if there is one." },
+    category: { type: "string", enum: CATEGORIES },
+    feature:  { type: "string", description: "What makes it special, max 50 chars, lowercase start, no claims you can't see." },
+    audience: { type: "string", description: "Who it's for, max 30 chars, e.g. 'pc gamers'." },
+    hooks:    { type: "array", items: { type: "string" }, description: "3 different scroll-stopping opening lines, max 60 chars each." },
+    benefits: { type: "array", items: { type: "string" }, description: "3 different benefit lines, max 50 chars each." },
+    cta:      { type: "string", description: "Button text, max 18 chars." },
+    scenes:   { type: "array", items: { type: "string", enum: SCENES }, description: "The 3 camera moves that would show this product best." },
+  },
+  required: ["product", "category", "feature", "audience", "hooks", "benefits", "cta", "scenes"],
+};
+
+function prompt({ product, feature, audience }) {
+  return [
+    "You write short captions for vertical (TikTok/Reels) video ads for small businesses.",
+    "Look at the product photo and fill in the ad form.",
+    product && `The seller says the product name is: "${product}". Keep that name.`,
+    feature && `The seller says what makes it special: "${feature}".`,
+    audience && `The seller says it's for: "${audience}".`,
+    "Rules:",
+    "- Put *stars* around the 1-2 most important words in each hook and benefit, e.g. 'Back *sore* after gaming?'.",
+    "- Hooks: one problem question, one 'POV:'/curiosity line, one direct line. Punchy, no hashtags, no emoji.",
+    "- NEVER invent facts: no ratings, review counts, prices, discounts, awards, durations or specs you can't see in the photo or weren't told.",
+    "- Plain everyday words. Respect the character limits.",
+    "- Scenes: spin=turntable 360, orbit=camera circles it, reveal=dark then light sweep, lifestyle=real-life setting,",
+    "  closeup=macro details, float=floats with sparkles, drop=drops in and bounces, pushin=slow push-in (safest for large items).",
+  ].filter(Boolean).join("\n");
+}
+
+async function askGemini(key, image, info) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL())}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [
+        { inline_data: { mime_type: "image/jpeg", data: image } },
+        { text: prompt(info) },
+      ] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0.9 },
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // log Google's reason for the site owner, show visitors something friendly
+    console.error(`[photo-to-ads] gemini ${res.status}: ${data.error?.message || ""}`.slice(0, 400));
+    throw new HttpError(502, res.status === 429
+      ? "The AI helper is busy right now. Try again in a minute, or pick from the ideas below."
+      : "The AI helper couldn't read this photo. Pick from the ideas below instead.");
+  }
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  try { return JSON.parse(text); }
+  catch { throw new HttpError(502, "The AI helper gave an unreadable answer. Try again."); }
+}
+
+function mockAnswer(info) {
+  return {
+    product: info.product || "Eureka Gaming Chair", category: "gaming",
+    feature: "ergonomic racing-style seat", audience: "pc gamers",
+    hooks: ["Back *sore* after gaming?", "POV: your setup finally looks *pro*.", "Your chair is holding you *back*."],
+    benefits: ["Comfort for *long* sessions", "Built for *serious* gamers", "Level up your *whole* setup"],
+    cta: "Shop now", scenes: ["spin", "lifestyle", "reveal"],
+  };
+}
+
+export default route({
+  POST: async (req) => {
+    checkOrigin(req);
+    const body = await readJson(req);
+    const image = typeof body.image === "string" ? body.image : "";
+    if (!image) throw new HttpError(400, "Add a product photo first.");
+    if (image.length > 5_500_000) throw new HttpError(413, "Photo is too large.");
+    const info = { product: clip(body.product, 40), feature: clip(body.feature, 50), audience: clip(body.audience, 30) };
+
+    const key = process.env.GEMINI_API_KEY;
+    if (!key && !process.env.MH_MOCK) throw new HttpError(503, "AI suggestions aren't set up on this site yet.");
+    const { left, refund } = checkLimit(req);
+    let raw;
+    try { raw = key ? await askGemini(key, image, info) : mockAnswer(info); }
+    catch (e) { refund(); throw e; }   // failed tries don't count against the visitor
+
+    // clean up whatever came back so the page can trust it
+    const list = (a, n) => (Array.isArray(a) ? a : []).map((s) => clip(s, n)).filter(Boolean).slice(0, 3);
+    return {
+      product: info.product || clip(raw.product, 40),
+      category: CATEGORIES.includes(raw.category) ? raw.category : "other",
+      feature: info.feature || clip(raw.feature, 50),
+      audience: info.audience || clip(raw.audience, 30),
+      hooks: list(raw.hooks, 70),
+      benefits: list(raw.benefits, 70),
+      cta: clip(raw.cta, 24) || "Shop now",
+      scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => SCENES.includes(s)))].slice(0, 4),
+      left,
+    };
+  },
+});

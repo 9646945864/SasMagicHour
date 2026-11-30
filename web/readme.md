@@ -30,6 +30,22 @@ This folder is the whole app (no build step, no dependencies).
 2. In Vercel → your project → **Settings → Build and Deployment → Root Directory**, set it to `web`, then save.
 3. Redeploy. Vercel serves `index.html` and turns `api/*.js` into functions automatically.
 
+### AI form filling (optional)
+
+The **✨ Fill everything for me** button can look at the visitor's photo with Google Gemini and write the product name, hooks, benefits, button, and scenes. It never writes proof lines or offers, because those have to be true. This uses **your** Gemini key, so visitors don't need one.
+
+1. Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
+2. In Vercel → your project → **Settings → Environment Variables**, add `GEMINI_API_KEY` with your key, then redeploy.
+3. Set a spending limit for the key in Google AI Studio. The per-visitor cap below is kept in memory, so it resets when Vercel restarts the function.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `GEMINI_API_KEY` | none | turns AI form filling on |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | any Gemini model that reads images |
+| `SUGGEST_LIMIT` | `5` | AI fills per visitor per day |
+
+Without a key, the button still works with the built-in ideas.
+
 ## Run locally
 
 Needs Node 18+.
@@ -51,6 +67,7 @@ On Windows PowerShell, use `$env:MH_MOCK=1; node dev.mjs` for mock mode.
 | `api/create.js` | starts one image-to-video job |
 | `api/status.js` | checks a job and returns the download URL |
 | `api/video.js` | serves finished clips from this site so the browser can edit them |
+| `api/suggest.js` | asks Gemini to fill in the form from the photo (uses `GEMINI_API_KEY`) |
 | `dev.mjs` | local server, with an optional fake Magic Hour backend |
 | `vercel.json` | gives the functions up to 60 seconds |
 

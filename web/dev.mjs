@@ -11,7 +11,7 @@ const MOCK = !!process.env.MH_MOCK;
 if (MOCK) process.env.MH_BASE = `http://localhost:${PORT}/mock`;
 
 const routes = {};
-for (const name of ["upload", "create", "status", "video"]) {
+for (const name of ["upload", "create", "status", "video", "suggest"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
 }
 

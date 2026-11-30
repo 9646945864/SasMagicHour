@@ -126,7 +126,7 @@
       </div>
       <div class="hint">These two make your captions specific to <i>your</i> product instead of generic.</div>
       <button type="button" class="fill" id="fill">✨ Fill everything for me</button>
-      <div class="hint center">Picks a hook, benefit, and scenes from the options below. Click again for a different combo.</div>
+      <div class="hint center" id="fillhint">With a photo, AI looks at it and writes your name, hook, benefit, and scenes. Click again for a different combo. Proof and offer stay yours to fill in.</div>
     </div>
 
     <div class="card">
@@ -291,6 +291,7 @@ async function loadPhoto(file) {
   const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
   const url = URL.createObjectURL(blob);
   photo = { blob, url, img: await loadImage(url) };
+  ai = null; fillTurn = 0;   // new photo -> fresh AI suggestions on the next fill
   $("thumb").src = url; drop.classList.add("has");
   setStatus("");
   preview("problem");
@@ -360,6 +361,7 @@ const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
 function options() {
   const c = cat(), p = val("product") || "this", f = val("feature").replace(/[.!]+$/, ""), a = val("audience") || c.who;
   const hooks = [
+    ...(ai?.hooks || []),
     f && `${cap(f)}? *Yes*, really.`,
     c.pains[0],
     `*${cap(a)}*, you need to see this.`,
@@ -373,12 +375,13 @@ function options() {
     `Why everyone's asking about *${p}*.`,
   ].filter(Boolean);
   const benefits = [
+    ...(ai?.benefits || []),
     f && cap(f),
     f && `${p} ${f}`,
     `Made for *${a}*`,
     ...c.wins,
     `${p}: small price, *big* upgrade`,
-  ].filter(Boolean);
+  ].filter((t, i, all) => t && all.indexOf(t) === i);
   const proofs = [
     "Rated ___ stars by ___ customers",
     "Over ___ happy customers",
@@ -388,7 +391,7 @@ function options() {
     "As seen on ___",
   ];
   const offers = ["Free shipping", "___% off this week", "Buy 1, get 1 free", "Launch price", "Limited stock", "New arrival", "Free gift with every order", "Back in stock"];
-  const ctas = ["Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"];
+  const ctas = [...(ai?.cta && ai.cta !== "Shop now" ? [ai.cta] : []), "Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"];
   return { problem: hooks, benefit: benefits, proof: proofs, offer: offers, cta: ctas };
 }
 
@@ -456,9 +459,55 @@ function renderColors() {
 }
 
 let fillTurn = 0;
-$("fill").onclick = () => {
-  if (!val("product")) { $("product").focus(); return setStatus("Type your product name first.", true); }
+let ai = null;          // AI suggestions for the current photo (from /api/suggest)
+let aiTried = null;     // photo url we last asked about, so a failure isn't retried on every click
+
+async function askAI() {
+  aiTried = photo.url;
+  const btn = $("fill"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "✨ Looking at your photo…";
+  try {
+    const s = await api("/api/suggest", "", { method: "POST", body: JSON.stringify({
+      image: await blobToBase64(photo.blob), product: val("product"), feature: val("feature"), audience: val("audience") }) });
+    ai = s;
+    // only fill the "about it" boxes the seller left empty
+    if (!val("product") && s.product) setField("product", s.product);
+    if (!val("feature") && s.feature) setField("feature", s.feature);
+    if (!val("audience") && s.audience) setField("audience", s.audience);
+    if ($("category").value === "auto" && s.category) $("category").value = s.category;
+    if (s.cta) setField("cta", s.cta);
+    if (s.scenes?.length) chosenScenes = s.scenes.slice(0, 4);
+    $("fillhint").textContent = `AI filled this in from your photo. Edit anything. Click again for another combo${
+      s.left >= 0 ? ` (${s.left} AI fill${s.left === 1 ? "" : "s"} left today)` : ""}.`;
+    return true;
+  } catch (e) {
+    // limit reached, not set up, or Gemini hiccup: fall back to the built-in ideas
+    const why = (e.message || "").replace(/^\/api\/suggest failed \(\d+\):\s*/, "");
+    setStatus(why || "AI suggestions aren't available right now.", true);
+    return false;
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+$("fill").onclick = async () => {
+  let aiErr = false;   // keep the AI's error message visible this click
+  if (photo && !ai && aiTried !== photo.url) {
+    if (await askAI()) { fillTurn = 0; renderChips(); } else aiErr = true;
+  }
+  if (!val("product")) {
+    $("product").focus();
+    return setStatus(aiErr ? $("status").textContent + " Type your product name to use the built-in ideas."
+      : photo ? "Type your product name." : "Add a photo for AI to fill this in, or type your product name.", true);
+  }
   const o = options(), i = fillTurn++;
+  if (ai?.hooks?.length && ai?.benefits?.length) {
+    // cycle through the AI's own pairs before falling back to the built-in ideas
+    setField("problem", ai.hooks[i % ai.hooks.length]);
+    setField("benefit", ai.benefits[i % ai.benefits.length]);
+    renderScenes(); updateEstimate(); preview("problem"); setStatus("");
+    return;
+  }
   const hook = o.problem[i % o.problem.length];
   const plainLow = (t) => t.replace(/\*/g, "").toLowerCase().replace(/[?.!]/g, "").trim();
   // pick a benefit that doesn't repeat what the hook already says (feature / audience)
@@ -470,7 +519,8 @@ $("fill").onclick = () => {
   setField("problem", hook);
   setField("benefit", ben);
   chosenScenes = [...cat().scenes];
-  renderScenes(); updateEstimate(); setStatus(""); preview("problem");
+  renderScenes(); updateEstimate(); preview("problem");
+  if (!aiErr) setStatus("");
 };
 ["category"].forEach((id) => $(id).addEventListener("change", () => { fillTurn = 0; renderChips(); }));
 ["product", "feature", "audience"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(window._rc); window._rc = setTimeout(renderChips, 250); }));
