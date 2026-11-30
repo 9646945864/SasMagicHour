@@ -537,6 +537,8 @@ async function askAI() {
   } catch (e) {
     // limit reached, not set up, or Gemini hiccup: fall back to the built-in ideas
     const why = (e.message || "").replace(/^\/api\/suggest failed \(\d+\):\s*/, "");
+    // temporary problems (Google overloaded, slow): let the next click ask the AI again
+    if (/Gemini error 5\d\d|overloaded|too long/i.test(why)) aiTried = null;
     setStatus(why || "AI suggestions aren't available right now.", true);
     return false;
   } finally {

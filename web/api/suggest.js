@@ -103,19 +103,25 @@ function prompt({ kind, product, feature, audience }) {
   ].filter(Boolean).join("\n");
 }
 
-// Try the configured model with a strict JSON schema first. If Google rejects the request
-// itself (400/404: unknown model, unsupported setting), retry with simpler settings and then
-// with the "latest Flash" alias, so one renamed model or changed parameter can't break the button.
+// Try the configured model with a strict JSON schema first. If that fails in a way another
+// try can fix (400/404: unknown model or unsupported setting; 500/503: Google overloaded),
+// retry with simpler settings, then a lighter model, then the "latest Flash" alias.
 // Note: Gemini 3+ models reject `temperature`, so it is deliberately not sent.
+const RETRYABLE = new Set([400, 404, 500, 502, 503, 504]);
 async function askGemini(key, image, info) {
   const attempts = [
     { model: MODEL(), schema: true },
     { model: MODEL(), schema: false },
+    { model: "gemini-3.5-flash-lite", schema: true },   // lighter, usually free when Flash is busy
     { model: "gemini-flash-latest", schema: false },
   ].filter((a, i, all) => all.findIndex((b) => b.model === a.model && b.schema === a.schema) === i);
 
+  const deadline = Date.now() + 50_000;   // stay under Vercel's 60 s function limit
   let last = null;
   for (const a of attempts) {
+    const left = deadline - Date.now();
+    if (left < 8_000) break;
+    if (last && last.status >= 500) await new Promise((r) => setTimeout(r, 1200));   // give Google a moment
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(a.model)}:generateContent`;
     const generationConfig = { responseMimeType: "application/json" };
     if (a.schema) generationConfig.responseSchema = schemaFor(info.kind);
@@ -131,12 +137,14 @@ async function askGemini(key, image, info) {
           ] }],
           generationConfig,
         }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(Math.min(20_000, left - 2_000)),
       });
       data = await res.json().catch(() => ({}));
     } catch (e) {
+      // timeout or network blip: count it like an overloaded server and try the next option
       console.error(`[photo-to-ads] gemini ${a.model}: ${e?.name === "TimeoutError" ? "timed out" : e?.message}`);
-      throw new HttpError(504, "The AI helper took too long. Try again, or pick from the ideas below.");
+      last = { status: 504, msg: "timed out" };
+      continue;
     }
 
     if (res.ok) {
@@ -154,7 +162,7 @@ async function askGemini(key, image, info) {
     const msg = data.error?.message || "";
     console.error(`[photo-to-ads] gemini ${a.model} (schema ${a.schema ? "on" : "off"}) -> ${res.status}: ${msg}`.slice(0, 500));
     last = { status: res.status, msg };
-    if (res.status !== 400 && res.status !== 404) break;        // key, quota or outage: retrying won't help
+    if (!RETRYABLE.has(res.status)) break;                       // key or quota problem: retrying won't help
     if (/api key/i.test(msg)) break;                              // invalid key comes back as a 400
   }
 
@@ -162,7 +170,8 @@ async function askGemini(key, image, info) {
   const s = last?.status, m = last?.msg || "";
   const why = /api key/i.test(m) || s === 401 || s === 403
     ? "This site's Gemini API key isn't working. (Site owner: check GEMINI_API_KEY in Vercel.)"
-    : s === 429 ? "The AI helper is busy or out of quota right now. Try again later."
+    : s === 429 ? "The AI helper is out of quota right now. Try again later."
+    : s >= 500 ? "Google's AI is overloaded right now. Try again in a minute."
     : "The AI helper couldn't read this photo.";
   throw new HttpError(502, `${why} Pick from the ideas below instead. (Gemini error ${s ?? "?"})`);
 }
