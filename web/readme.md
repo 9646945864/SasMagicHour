@@ -6,6 +6,10 @@ Drop one photo, describe what you sell, paste **your own** [Magic Hour API](http
 - **One short ad per scene** (on by default): that scene's clip with its own hook, benefit, and the end card. These cost no extra credits, so 3 scenes give you 4 ads.
 - Each raw clip
 
+Two editing styles, both done in the browser at no extra cost:
+- **⚡ Punchy** (default): captions pop in 1 to 3 words at a time, clips play 1.25× faster, jump-cut zoom punches every ~1.3 s, hard cuts with a zoom and flash, and an end card that bounces in with a pulsing button
+- **🌊 Smooth**: calm crossfades and full-sentence captions
+
 Works for three kinds of business, each with its own camera moves, wording, and buttons:
 
 | Type | Upload | Example moves |
