@@ -272,7 +272,8 @@ const KINDS = {
   product: { name: "Product name", namePh: "Juniper Cold Brew", title: "Drop a photo here",
     hint: "Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.",
     featurePh: "keeps coffee hot for 3 hours", actionPh: "the sneaker slowly spins and laces flutter", cta: "Shop now",
-    keep: " Keep the product's shape, colors, logo and materials accurate. No added text." },
+    // one photo only shows one side: big turns make the AI invent the back (and it gets it wrong)
+    keep: " Keep the product's shape, colors, logo and materials exactly as in the photo. Keep the side shown in the photo facing the camera; never show or invent the back or sides that aren't visible in the photo. No added text." },
   service: { name: "Business or service name", namePh: "Sparkle Home Cleaning", title: "Drop a photo of your work",
     hint: "Your work, your team, or a before/after shot. Bright, real photos look best.",
     featurePh: "same-day deep cleaning", actionPh: "the cleaner wipes the counter and it shines", cta: "Book now",
@@ -285,12 +286,14 @@ const KINDS = {
 let KIND = "product";
 // Each scene = one Magic Hour image-to-video clip.
 const MOTIONS = {
-  spin:      { label: "360° spin", prompt: "The product rotates a full 360 degrees on a turntable, smooth and steady, clean studio lighting, sharp focus." },
-  orbit:     { label: "Camera orbit", prompt: "Smooth 180-degree camera orbit around the product, revealing it from multiple angles, premium commercial lighting with moving highlights." },
+  // keys stay "spin"/"orbit" so saved choices and AI suggestions keep working; the moves are now
+  // small (~15-20°) so the AI never has to make up the back of the product
+  spin:      { label: "Gentle turn", prompt: "The product turns slightly, about 15 degrees to one side and smoothly back, as if on a slow turntable; its front stays facing the camera the whole time. Clean studio lighting with moving highlights, sharp focus." },
+  orbit:     { label: "Small camera arc", prompt: "The camera arcs slowly about 20 degrees around the front of the product while gently pushing in; the front of the product stays toward the camera. Premium commercial lighting with moving highlights." },
   reveal:    { label: "Dramatic reveal", prompt: "The scene starts dark, then a bright sweep of light reveals the product as the camera pushes in, cinematic high-contrast commercial." },
   lifestyle: { label: "Real-life scene", prompt: "The product in a bright real-life setting where it would naturally be used, warm sunlight shifting across it as the camera glides closer; the product is the hero of the shot." },
   closeup:   { label: "Close-up details", prompt: "Macro camera glides across the product's details and textures, then pulls back to show the full product in one smooth move." },
-  float:     { label: "Float + sparkles", prompt: "The product floats and slowly turns in mid-air with glowing light particles swirling around it, bold advertising style." },
+  float:     { label: "Float + sparkles", prompt: "The product floats gently in mid-air, front facing the camera, with glowing light particles swirling around it, bold advertising style." },
   drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
   pushin:    { label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in toward the product, soft studio lighting, minimal movement." },
   // services: bring a real photo of the work to life

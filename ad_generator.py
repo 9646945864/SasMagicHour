@@ -48,8 +48,11 @@ ANGLES = [
                "same. No added text.",
      "hook": "Meet {product}."},
     {"key": "benefit",
-     "prompt": "Camera slowly orbits partway around the product on a turntable. Premium "
-               "commercial look, gentle reflections. Keep the product identical. No added text.",
+     # small arc only: the photo shows one side, and big turns make the AI invent the back
+     "prompt": "The camera arcs slowly about 20 degrees around the front of the product; the "
+               "front stays toward the camera. Premium commercial look, gentle reflections. "
+               "Keep the product identical and never show or invent sides that aren't in the "
+               "photo. No added text.",
      "hook": "{benefit}"},
     {"key": "lifestyle",
      "prompt": "The product sits in a bright, cozy real-life setting with warm sunlight moving "

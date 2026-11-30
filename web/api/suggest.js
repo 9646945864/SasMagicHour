@@ -15,7 +15,7 @@ const CATEGORIES = ["gaming", "beauty", "food", "fitness", "fashion", "home", "t
 const KINDS = {
   product: {
     what: "a physical product. The photo shows the product",
-    scenes: { spin: "turntable 360", orbit: "camera circles it", reveal: "dark then light sweep", lifestyle: "real-life setting",
+    scenes: { spin: "gentle small turn, front stays visible", orbit: "small camera arc around the front", reveal: "dark then light sweep", lifestyle: "real-life setting",
       closeup: "macro details", float: "floats with sparkles", drop: "drops in and bounces", pushin: "slow push-in (safest for large items)" },
   },
   service: {

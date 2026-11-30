@@ -16,7 +16,7 @@ Works for three kinds of business, each with its own camera moves, wording, and 
 
 | Type | Upload | Example moves |
 |---|---|---|
-| **Product** | a photo of the item | 360° spin, orbit, drop-in, close-up |
+| **Product** | a photo of the item | gentle turn, small camera arc, drop-in, close-up (moves stay small, so the AI never has to make up the back of the product) |
 | **Service** | a photo of your work, team, or a before/after | bring the scene to life, light sweep, camera arc |
 | **Website / app** | a screenshot | slow push-in, gentle scroll, 3D tilt (prompts tell the AI not to change any on-screen text) |
 
