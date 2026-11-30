@@ -11,7 +11,25 @@ const LIMIT = () => Number(process.env.SUGGEST_LIMIT || 5);
 const DAY = 24 * 60 * 60 * 1000;
 
 const CATEGORIES = ["gaming", "beauty", "food", "fitness", "fashion", "home", "tech", "pets", "kids", "other"];
-const SCENES = ["spin", "orbit", "reveal", "lifestyle", "closeup", "float", "drop", "pushin"];
+// camera moves the page offers for each kind of ad (keys must match MOTIONS in index.html)
+const KINDS = {
+  product: {
+    what: "a physical product. The photo shows the product",
+    scenes: { spin: "turntable 360", orbit: "camera circles it", reveal: "dark then light sweep", lifestyle: "real-life setting",
+      closeup: "macro details", float: "floats with sparkles", drop: "drops in and bounces", pushin: "slow push-in (safest for large items)" },
+  },
+  service: {
+    what: "a service business (e.g. cleaning, salon, repairs, coaching). The photo shows their work, team or a result",
+    scenes: { svc_life: "people and scene move naturally", svc_reveal: "light sweep", svc_orbit: "camera arc around the scene",
+      svc_pushin: "slow push-in (safest)" },
+  },
+  website: {
+    what: "a website or app. The image is a screenshot of it",
+    scenes: { web_pushin: "slow push-in (safest, best for text-heavy screens)", web_scroll: "gentle downward scroll",
+      web_glow: "light sweep and particles", web_tilt: "screen tilts in 3D" },
+  },
+};
+const SCENES = Object.values(KINDS).flatMap((k) => Object.keys(k.scenes));
 
 // ---- per-visitor cap
 // Kept in memory, so it's per server instance and resets when Vercel recycles the
@@ -57,11 +75,23 @@ const SCHEMA = {
   required: ["product", "category", "feature", "audience", "hooks", "benefits", "cta", "scenes"],
 };
 
-function prompt({ product, feature, audience }) {
+function schemaFor(kind) {
+  const s = structuredClone(SCHEMA);
+  s.properties.scenes.items.enum = Object.keys(KINDS[kind].scenes);
+  if (kind !== "product") {
+    s.properties.product.description = "Short business, service, website or app name, max 40 chars. Use the name visible in the image if there is one.";
+    s.properties.cta.description = kind === "website" ? "Button text like 'Try it free' or 'Sign up', max 18 chars." : "Button text like 'Book now', max 18 chars.";
+  }
+  return s;
+}
+
+function prompt({ kind, product, feature, audience }) {
+  const K = KINDS[kind];
   return [
     "You write short captions for vertical (TikTok/Reels) video ads for small businesses.",
-    "Look at the product photo and fill in the ad form.",
-    product && `The seller says the product name is: "${product}". Keep that name.`,
+    `This ad is for ${K.what}. Look at the image and fill in the ad form.`,
+    kind !== "product" && `Set category to "other".`,
+    product && `The seller says the name is: "${product}". Keep that name.`,
     feature && `The seller says what makes it special: "${feature}".`,
     audience && `The seller says it's for: "${audience}".`,
     "Rules:",
@@ -69,8 +99,7 @@ function prompt({ product, feature, audience }) {
     "- Hooks: one problem question, one 'POV:'/curiosity line, one direct line. Punchy, no hashtags, no emoji.",
     "- NEVER invent facts: no ratings, review counts, prices, discounts, awards, durations or specs you can't see in the photo or weren't told.",
     "- Plain everyday words. Respect the character limits.",
-    "- Scenes: spin=turntable 360, orbit=camera circles it, reveal=dark then light sweep, lifestyle=real-life setting,",
-    "  closeup=macro details, float=floats with sparkles, drop=drops in and bounces, pushin=slow push-in (safest for large items).",
+    "- Scenes, pick the 3 that suit this image best: " + Object.entries(K.scenes).map(([k, d]) => `${k}=${d}`).join(", ") + ".",
   ].filter(Boolean).join("\n");
 }
 
@@ -84,7 +113,7 @@ async function askGemini(key, image, info) {
         { inline_data: { mime_type: "image/jpeg", data: image } },
         { text: prompt(info) },
       ] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0.9 },
+      generationConfig: { responseMimeType: "application/json", responseSchema: schemaFor(info.kind), temperature: 0.9 },
     }),
     signal: AbortSignal.timeout(25_000),
   });
@@ -101,14 +130,23 @@ async function askGemini(key, image, info) {
   catch { throw new HttpError(502, "The AI helper gave an unreadable answer. Try again."); }
 }
 
+// fake answers for local testing (MH_MOCK=1, no Gemini key)
 function mockAnswer(info) {
-  return {
-    product: info.product || "Eureka Gaming Chair", category: "gaming",
-    feature: "ergonomic racing-style seat", audience: "pc gamers",
-    hooks: ["Back *sore* after gaming?", "POV: your setup finally looks *pro*.", "Your chair is holding you *back*."],
-    benefits: ["Comfort for *long* sessions", "Built for *serious* gamers", "Level up your *whole* setup"],
-    cta: "Shop now", scenes: ["spin", "lifestyle", "reveal"],
-  };
+  const base = {
+    product: { product: "Eureka Gaming Chair", category: "gaming", feature: "ergonomic racing-style seat", audience: "pc gamers",
+      hooks: ["Back *sore* after gaming?", "POV: your setup finally looks *pro*.", "Your chair is holding you *back*."],
+      benefits: ["Comfort for *long* sessions", "Built for *serious* gamers", "Level up your *whole* setup"],
+      cta: "Shop now", scenes: ["spin", "lifestyle", "reveal"] },
+    service: { product: "Sparkle Home Cleaning", category: "other", feature: "same-day deep cleaning", audience: "busy families",
+      hooks: ["No time to *clean* this weekend?", "POV: you come home to a *spotless* house.", "Let the *pros* handle it."],
+      benefits: ["Your weekends, *back*", "A *spotless* home, zero effort", "Friendly, *careful* cleaners"],
+      cta: "Book now", scenes: ["svc_life", "svc_reveal", "svc_pushin"] },
+    website: { product: "PlanIt Budget App", category: "other", feature: "tracks every expense automatically", audience: "young adults",
+      hooks: ["Where does your money *go*?", "POV: you finally *stick* to a budget.", "Budgeting, but *actually* easy."],
+      benefits: ["Every expense in *one* place", "See your money at a *glance*", "Set up in *minutes*"],
+      cta: "Try it free", scenes: ["web_pushin", "web_scroll", "web_glow"] },
+  }[info.kind];
+  return { ...base, product: info.product || base.product };
 }
 
 export default route({
@@ -118,7 +156,8 @@ export default route({
     const image = typeof body.image === "string" ? body.image : "";
     if (!image) throw new HttpError(400, "Add a product photo first.");
     if (image.length > 5_500_000) throw new HttpError(413, "Photo is too large.");
-    const info = { product: clip(body.product, 40), feature: clip(body.feature, 50), audience: clip(body.audience, 30) };
+    const info = { kind: KINDS[body.kind] ? body.kind : "product",
+      product: clip(body.product, 40), feature: clip(body.feature, 50), audience: clip(body.audience, 30) };
 
     const key = process.env.GEMINI_API_KEY;
     if (!key && !process.env.MH_MOCK) throw new HttpError(503, "AI suggestions aren't set up on this site yet.");
@@ -137,7 +176,7 @@ export default route({
       hooks: list(raw.hooks, 70),
       benefits: list(raw.benefits, 70),
       cta: clip(raw.cta, 24) || "Shop now",
-      scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => SCENES.includes(s)))].slice(0, 4),
+      scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => s in KINDS[info.kind].scenes))].slice(0, 4),
       left,
     };
   },

@@ -81,6 +81,13 @@
   .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
   .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
   footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
+  label.check{display:flex;gap:8px;align-items:center;color:var(--text);margin-top:14px;cursor:pointer}
+  label.check input{width:auto;margin:0;accent-color:var(--accent)}
+  label.check .hint{margin:0}
+  .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .kind{background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:10px 8px;font-weight:600;font-size:13.5px}
+  .kind small{display:block;color:var(--muted);font-weight:400;font-size:11.5px;margin-top:2px}
+  .kind.on{border-color:var(--accent);background:#1b1b12;color:var(--accent)}
   .pill{display:inline-block;background:#22222a;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
 </style>
 </head>
@@ -93,10 +100,15 @@
 <main>
   <section>
     <div class="card">
-      <h2><span class="num">1</span> Your product photo</h2>
-      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload product photo">
-        <img id="thumb" alt="Product preview">
-        <div><b>Drop a photo here</b> or click to choose<div class="hint">Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.</div></div>
+      <h2><span class="num">1</span> What are you advertising?</h2>
+      <div class="kinds" id="kinds" role="radiogroup" aria-label="What are you advertising?">
+        <button type="button" class="kind on" data-kind="product" role="radio" aria-checked="true">📦 A product<small>photo of the item</small></button>
+        <button type="button" class="kind" data-kind="service" role="radio" aria-checked="false">🛠️ A service<small>photo of your work</small></button>
+        <button type="button" class="kind" data-kind="website" role="radio" aria-checked="false">💻 Website / app<small>a screenshot</small></button>
+      </div>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload photo or screenshot">
+        <img id="thumb" alt="Preview">
+        <div><b id="dropTitle">Drop a photo here</b> or click to choose<div class="hint" id="dropHint">Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.</div></div>
       </div>
       <input type="file" id="file" accept="image/*" hidden>
     </div>
@@ -104,8 +116,8 @@
     <div class="card">
       <h2><span class="num">2</span> Tell us about it</h2>
       <div class="row">
-        <div><label for="product"><b>Product name</b> <span class="req">required</span></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
-        <div><label for="category"><b>What kind of product?</b></label>
+        <div><label for="product"><b id="nameLabel">Product name</b> <span class="req">required</span></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
+        <div id="catBox"><label for="category"><b>What kind of product?</b></label>
           <select id="category">
             <option value="auto">Not sure? We'll guess from the name</option>
             <option value="gaming">Gaming / desk setup</option>
@@ -160,13 +172,16 @@
         <div class="part-h"><b>Button</b><span>what you want them to do</span></div>
         <input id="cta" value="Shop now" maxlength="24">
         <div class="chips" data-for="cta"></div>
+        <label for="site">Your website (optional, shown under the button)</label>
+        <input id="site" placeholder="yourshop.com" maxlength="40" autocomplete="url">
       </div>
 
       <div class="part">
         <div class="part-h"><b>Scenes</b><span>Magic Hour camera moves, pick 1 to 4 (each = 1 clip)</span></div>
         <div class="chips" id="scenes"></div>
-        <label for="action" style="margin-top:10px">Custom movement for your product (optional)</label>
+        <label for="action" style="margin-top:10px">Custom movement (optional)</label>
         <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
+        <label class="check"><input type="checkbox" id="singles" checked> Also make a short ad from each scene <span class="hint">(free: no extra credits, adds ~8 s of editing per scene)</span></label>
       </div>
 
       <div class="part">
@@ -222,7 +237,22 @@
 
 <script>
 // ------------------------------------------------------------ prompts
-const KEEP = " Keep the product's shape, colors, logo and materials accurate. No added text.";
+// What's being advertised changes the wording, the camera moves, and what the AI must keep intact.
+const KINDS = {
+  product: { name: "Product name", namePh: "Juniper Cold Brew", title: "Drop a photo here",
+    hint: "Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.",
+    featurePh: "keeps coffee hot for 3 hours", actionPh: "the sneaker slowly spins and laces flutter", cta: "Shop now",
+    keep: " Keep the product's shape, colors, logo and materials accurate. No added text." },
+  service: { name: "Business or service name", namePh: "Sparkle Home Cleaning", title: "Drop a photo of your work",
+    hint: "Your work, your team, or a before/after shot. Bright, real photos look best.",
+    featurePh: "same-day deep cleaning", actionPh: "the cleaner wipes the counter and it shines", cta: "Book now",
+    keep: " Keep people, faces and the setting realistic and consistent with the photo. No added text." },
+  website: { name: "Website or app name", namePh: "PlanIt Budget App", title: "Drop a screenshot",
+    hint: "A screenshot of your homepage or app. Tall phone screenshots look best. Big, simple screens work better than busy ones.",
+    featurePh: "tracks every expense automatically", actionPh: "the page gently scrolls to the pricing section", cta: "Try it free",
+    keep: " Keep all text, logos, layout and colors exactly as in the image and perfectly sharp. Do not add, remove or change any text." },
+};
+let KIND = "product";
 // Each scene = one Magic Hour image-to-video clip.
 const MOTIONS = {
   spin:      { label: "360° spin", prompt: "The product rotates a full 360 degrees on a turntable, smooth and steady, clean studio lighting, sharp focus." },
@@ -233,7 +263,18 @@ const MOTIONS = {
   float:     { label: "Float + sparkles", prompt: "The product floats and slowly turns in mid-air with glowing light particles swirling around it, bold advertising style." },
   drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
   pushin:    { label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in toward the product, soft studio lighting, minimal movement." },
+  // services: bring a real photo of the work to life
+  svc_life:   { kind: "service", label: "Bring it to life", prompt: "Bring the photo to life with natural, realistic movement of the people and setting while the camera slowly glides closer. Warm, inviting commercial look." },
+  svc_reveal: { kind: "service", label: "Light sweep", prompt: "A soft sweep of bright light moves across the scene as the camera gently pushes in, clean and cinematic." },
+  svc_orbit:  { kind: "service", label: "Camera arc", prompt: "Smooth, slow camera arc around the scene that reveals depth, premium commercial look." },
+  svc_pushin: { kind: "service", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in, soft natural light, minimal movement." },
+  // websites/apps: move the camera, never the text
+  web_pushin: { kind: "website", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in on the screen, very subtle movement." },
+  web_scroll: { kind: "website", label: "Gentle scroll", prompt: "The camera slowly pans downward across the page as if gently scrolling, smooth and steady." },
+  web_glow:   { kind: "website", label: "Light + particles", prompt: "A soft light sweeps across the screen and subtle glowing particles drift in front of it, modern tech-ad style." },
+  web_tilt:   { kind: "website", label: "3D tilt", prompt: "The screen slowly tilts in 3D perspective and floats against a dark gradient background, sleek product-launch style." },
 };
+const kindOf = (k) => MOTIONS[k]?.kind || "product";
 const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
 const RATES = { "ltx-2.5|480p": 24 };   // credits per second (Magic Hour docs)
 const SECONDS = 5;
@@ -332,6 +373,12 @@ const CATS = {
   kids:    { noun: "toy", who: "parents", scenes: ["drop", "float", "lifestyle"],
     pains: ["Kids *bored* already?", "Want less screen time and *more* fun?", "Looking for a toy they'll *actually* use?"],
     wins: ["Hours of *fun*", "Fun *and* learning", "Kid-tested, *parent*-approved"] },
+  service: { noun: "pro", who: "busy people", scenes: ["svc_life", "svc_reveal", "svc_pushin"],
+    pains: ["Still doing it *yourself*?", "Tired of waiting for *help*?", "Need it done *right*?"],
+    wins: ["Done *right* the first time", "Get your *weekends* back", "*Friendly* pros, great results"] },
+  website: { noun: "app", who: "people like you", scenes: ["web_pushin", "web_scroll", "web_glow"],
+    pains: ["Still doing it the *slow* way?", "Too many tabs, *too* little time?", "Wish this was *easier*?"],
+    wins: ["Get it done in *minutes*", "Everything in *one* place", "Simple, *fast*, and easy"] },
   other:   { noun: "find", who: "people like you", scenes: ["spin", "lifestyle", "reveal"],
     pains: ["Still looking for the *right* one?", "Tired of settling for *less*?", "Want something *better*?"],
     wins: ["Quality you can *feel*", "Made to make life *easier*", "Your new *favorite* thing"] },
@@ -348,6 +395,7 @@ const GUESS = {
   kids: /kid|toy|baby|lego|puzzle|plush|doll/i,
 };
 function catKey() {
+  if (KIND !== "product") return KIND;
   const v = $("category").value;
   if (v !== "auto") return v;
   // the product name decides first ("Ember Mug" is a mug, even if the description says coffee)
@@ -391,7 +439,11 @@ function options() {
     "As seen on ___",
   ];
   const offers = ["Free shipping", "___% off this week", "Buy 1, get 1 free", "Launch price", "Limited stock", "New arrival", "Free gift with every order", "Back in stock"];
-  const ctas = [...(ai?.cta && ai.cta !== "Shop now" ? [ai.cta] : []), "Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"];
+  const ctas = [ai?.cta, ...{
+    product: ["Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"],
+    service: ["Book now", "Book today", "Get a quote", "Call us today", "Message us", "Link in bio", "Learn more"],
+    website: ["Try it free", "Sign up", "Download now", "Get started", "Visit the site", "Link in bio", "Learn more"],
+  }[KIND]].filter((t, i, all) => t && all.indexOf(t) === i);
   return { problem: hooks, benefit: benefits, proof: proofs, offer: offers, cta: ctas };
 }
 
@@ -433,6 +485,7 @@ function renderChips() {
 function renderScenes() {
   const box = $("scenes"); box.innerHTML = "";
   for (const [k, m] of Object.entries(MOTIONS)) {
+    if (kindOf(k) !== KIND) continue;
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip" + (chosenScenes.includes(k) ? " on" : "");
     const n = chosenScenes.indexOf(k);
@@ -468,7 +521,7 @@ async function askAI() {
   btn.disabled = true; btn.textContent = "✨ Looking at your photo…";
   try {
     const s = await api("/api/suggest", "", { method: "POST", body: JSON.stringify({
-      image: await blobToBase64(photo.blob), product: val("product"), feature: val("feature"), audience: val("audience") }) });
+      image: await blobToBase64(photo.blob), kind: KIND, product: val("product"), feature: val("feature"), audience: val("audience") }) });
     ai = s;
     // only fill the "about it" boxes the seller left empty
     if (!val("product") && s.product) setField("product", s.product);
@@ -476,7 +529,8 @@ async function askAI() {
     if (!val("audience") && s.audience) setField("audience", s.audience);
     if ($("category").value === "auto" && s.category) $("category").value = s.category;
     if (s.cta) setField("cta", s.cta);
-    if (s.scenes?.length) chosenScenes = s.scenes.slice(0, 4);
+    const fit = (s.scenes || []).filter((k) => MOTIONS[k] && kindOf(k) === KIND);
+    if (fit.length) chosenScenes = fit.slice(0, 4);
     $("fillhint").textContent = `AI filled this in from your photo. Edit anything. Click again for another combo${
       s.left >= 0 ? ` (${s.left} AI fill${s.left === 1 ? "" : "s"} left today)` : ""}.`;
     return true;
@@ -523,6 +577,25 @@ $("fill").onclick = async () => {
   if (!aiErr) setStatus("");
 };
 ["category"].forEach((id) => $(id).addEventListener("change", () => { fillTurn = 0; renderChips(); }));
+
+// product / service / website switch
+function setKind(k) {
+  const was = KIND; KIND = k;
+  document.querySelectorAll("#kinds .kind").forEach((b) => {
+    const on = b.dataset.kind === k; b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  const K = KINDS[k];
+  $("nameLabel").textContent = K.name; $("product").placeholder = K.namePh;
+  $("dropTitle").textContent = K.title; $("dropHint").textContent = K.hint;
+  $("feature").placeholder = K.featurePh; $("action").placeholder = K.actionPh;
+  $("catBox").style.display = k === "product" ? "" : "none";
+  // swap in this type's button text, unless the seller typed their own
+  if (was !== k && (!val("cta") || val("cta") === KINDS[was].cta)) $("cta").value = K.cta;
+  chosenScenes = [...cat().scenes];
+  ai = null; aiTried = null; fillTurn = 0;   // AI answers were written for the old type
+  renderChips(); renderScenes(); updateEstimate(); preview(lastField);
+}
+document.querySelectorAll("#kinds .kind").forEach((b) => b.onclick = () => setKind(b.dataset.kind));
 ["product", "feature", "audience"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(window._rc); window._rc = setTimeout(renderChips, 250); }));
 renderChips(); renderScenes(); renderColors(); updateEstimate();
 
@@ -536,7 +609,7 @@ function preview(field) {
     $("empty").style.display = "none";
     ctx.fillStyle = "#111"; ctx.fillRect(0, 0, CW, CH);
     if (photo) drawCover(photo.img, 1);
-    if (["offer", "cta", "product"].includes(lastField)) {
+    if (["offer", "cta", "product", "site"].includes(lastField)) {
       drawEndCard(1, val("product") || "Your Product", val("cta") || "Shop now", val("offer"));
     } else {
       const text = lastField === "benefit" ? (val("benefit") || "Your main benefit")
@@ -546,7 +619,7 @@ function preview(field) {
     }
   }, 60);
 }
-["problem", "benefit", "proof", "offer", "cta", "product"].forEach((id) => {
+["problem", "benefit", "proof", "offer", "cta", "product", "site"].forEach((id) => {
   $(id).addEventListener("input", () => preview(id));
   $(id).addEventListener("focus", () => preview(id));
 });
@@ -619,12 +692,13 @@ async function generate(demo) {
   const t0 = performance.now();
   const action = val("action");
   const angles = chosenScenes.map((k) => ({ key: k, ...MOTIONS[k] }));
-  let scenes = [], credits = 0;
+  let scenes = [], names = [], credits = 0;
 
   try {
     if (demo) {
       setStatus("Free demo: faking the motion with a zoom. No credits used.");
       scenes = angles.map(() => ({ type: "image", img: photo.img, dur: SECONDS }));
+      names = angles.map((a) => a.label);
     } else {
       const key = val("key");
       setStatus("Uploading your photo to Magic Hour…"); setBar(0.05);
@@ -636,14 +710,14 @@ async function generate(demo) {
       const jobs = [];
       for (const [i, a] of angles.entries()) {
         const row = jobRow(i, a.label);
-        let prompt = a.prompt + KEEP;
+        let prompt = a.prompt + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const j = await api("/api/create", key, {
           method: "POST",
           body: JSON.stringify({ file_path, prompt, seconds: SECONDS, model: $("model").value,
             resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}` }),
         });
-        row("queued"); jobs.push({ ...j, row, done: false });
+        row("queued"); jobs.push({ ...j, row, label: a.label, done: false });
       }
 
       setStatus("Magic Hour is generating your clips (usually 1–4 minutes)…");
@@ -663,14 +737,31 @@ async function generate(demo) {
         setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / jobs.length));
       }
       scenes = jobs.filter((j) => j.clip).map((j) => j.clip);
+      names = jobs.filter((j) => j.clip).map((j) => j.label);
       credits = jobs.reduce((s, j) => s + (j.failed ? 0 : (j.credits || 0)), 0);
       if (!scenes.length) throw new Error("No clips were generated, so no ad could be made.");
     }
 
-    setStatus("Editing your ad (it plays while it records)…");
-    const ad = await renderStory(scenes, (p) => setBar((demo ? 0 : 0.7) + (demo ? 1 : 0.3) * p));
+    // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
+    const makeSingles = $("singles").checked && scenes.length > 1;
+    const parts = 1 + (makeSingles ? scenes.length : 0), b0 = demo ? 0 : 0.7, bw = demo ? 1 : 0.3;
+    const stepBar = (k) => (p) => setBar(b0 + bw * (k + p) / parts);
+    setStatus(makeSingles ? `Editing ad 1 of ${parts}: the story ad (it plays while it records)…`
+      : "Editing your ad (it plays while it records)…");
+    const ad = await renderStory(scenes, stepBar(0));
+    const singles = [];
+    if (makeSingles) {
+      const uniq = (a) => a.filter((t, i) => t && a.indexOf(t) === i);
+      const hooks = uniq([val("problem"), ...options().problem]);
+      const bens = uniq([val("benefit"), ...options().benefit]);
+      for (const [i, s] of scenes.entries()) {
+        setStatus(`Editing ad ${i + 2} of ${parts}: short ad for ${names[i]}…`);
+        const one = await renderStory([s], stepBar(i + 1), [hooks[i % hooks.length], bens[i % bens.length]]);
+        if (one) singles.push({ ...one, name: names[i] });
+      }
+    }
     setBar(1);
-    showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo);
+    showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo, singles);
     setStatus(demo ? "Demo done. Add your API key for real AI motion." : "Done! Download your ad below.");
   } catch (e) {
     console.error(e);
@@ -749,6 +840,11 @@ function drawEndCard(alpha, product, cta, offer) {
   const bw = Math.max(ctx.measureText(label).width + 140 * S, 560 * S), bh = 150 * S;
   ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.roundRect((CW - bw) / 2, y, bw, bh, bh / 2); ctx.fill();
   ctx.fillStyle = "#141414"; ctx.textBaseline = "middle"; ctx.fillText(label, CW / 2, y + bh / 2 + 4 * S);
+  const site = val("site").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  if (site) {
+    ctx.font = FONT(48); ctx.textBaseline = "top"; ctx.lineWidth = 8 * S; ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
+    ctx.strokeText(site, CW / 2, y + bh + 40 * S); ctx.fillText(site, CW / 2, y + bh + 40 * S);
+  }
   ctx.font = `600 ${Math.round(30 * S)}px system-ui,sans-serif`; ctx.fillStyle = "rgba(255,255,255,.8)";
   ctx.fillText("Made with the Magic Hour API", CW / 2, 1820 * S);
   ctx.restore();
@@ -767,16 +863,20 @@ function pickMime() {
   return "";
 }
 
-async function renderStory(scenes, onProgress) {
+// `custom` = caption lines to use instead of the story's (for the short per-scene ads)
+async function renderStory(scenes, onProgress, custom = null) {
   $("empty").style.display = "none";
   const product = val("product"), cta = val("cta") || "Shop now", offer = val("offer");
   const starts = []; let acc = 0;
   scenes.forEach((s, i) => { starts.push(acc); acc += s.dur - (i < scenes.length - 1 ? XF : 0); });
   const total = acc + HOLD, endStart = total - HOLD - 0.3;
 
-  const lines = [val("problem"), val("benefit")];
-  if (val("proof")) lines.push(val("proof"));
-  lines.push(...options().benefit.filter((t) => t !== val("benefit")));
+  let lines = custom;
+  if (!lines) {
+    lines = [val("problem"), val("benefit")];
+    if (val("proof")) lines.push(val("proof"));
+    lines.push(...options().benefit.filter((t) => t !== val("benefit")));
+  }
   const spans = scenes.length === 1
     ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
     : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
@@ -827,17 +927,23 @@ async function renderStory(scenes, onProgress) {
   return { blob: new Blob(chunks, { type }), ext: type === "video/mp4" ? "mp4" : "webm", seconds: total };
 }
 
-function showResults(ad, scenes, credits, secs, demo) {
+function showResults(ad, scenes, credits, secs, demo, singles = []) {
   const d = $("downloads"); d.innerHTML = ""; d.style.display = "flex";
   const slug = (val("product") || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   if (ad) {
     const a = document.createElement("a");
     a.className = "dl-main"; a.href = URL.createObjectURL(ad.blob);
-    a.download = `${slug}-ad.${ad.ext}`; a.textContent = `Download ad (${ad.ext.toUpperCase()})`;
+    a.download = `${slug}-ad.${ad.ext}`; a.textContent = `Download story ad (${ad.ext.toUpperCase()})`;
     d.appendChild(a);
   } else {
     d.insertAdjacentHTML("beforeend", `<div class="hint">Your browser can't record video. Try Chrome or Edge.</div>`);
   }
+  singles.forEach((s, i) => {
+    const a = document.createElement("a");
+    a.className = "dl-main"; a.style.background = "#2a2510"; a.style.color = "var(--accent)";
+    a.href = URL.createObjectURL(s.blob); a.download = `${slug}-short-${i + 1}.${s.ext}`;
+    a.textContent = `Short ad ${i + 1} · ${s.name}`; d.appendChild(a);
+  });
   scenes.forEach((s, i) => {
     if (s.type !== "video") return;
     const a = document.createElement("a");
@@ -846,9 +952,10 @@ function showResults(ad, scenes, credits, secs, demo) {
     a.textContent = `Raw Magic Hour clip ${i + 1}`; d.appendChild(a);
   });
   const st = $("stats"); st.style.display = "block";
+  const nAds = (ad ? 1 : 0) + singles.length;
   st.innerHTML = demo
-    ? `<b>Demo</b>: ${scenes.length} scenes, 0 credits. Real runs use Magic Hour for the motion.`
-    : `<b>1 photo → ${scenes.length}-scene ad</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
+    ? `<b>Demo</b>: ${nAds} ad${nAds === 1 ? "" : "s"} from ${scenes.length} scenes, 0 credits. Real runs use Magic Hour for the motion.`
+    : `<b>1 photo → ${nAds} ad${nAds === 1 ? "" : "s"}</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
   if (ad && ad.ext === "webm") d.insertAdjacentHTML("beforeend",
     `<div class="hint">Your browser saved a WEBM file. TikTok and Instagram accept it, or convert it to MP4 if needed.</div>`);
 }

@@ -1,8 +1,20 @@
 # Photo to Ads (web app)
 
-Drop one product photo, describe the product, paste **your own** [Magic Hour API](https://magichour.ai/api) key, and get a vertical video ad in your browser:
+Drop one photo, describe what you sell, paste **your own** [Magic Hour API](https://magichour.ai/api) key, and get several vertical video ads in your browser:
 
-**problem hook → benefit → proof → end card with offer and button**, stitched from AI-generated clips, plus each raw clip.
+- **One story ad:** problem hook → benefit → proof → end card with offer and button, stitched from all the AI-generated clips
+- **One short ad per scene** (on by default): that scene's clip with its own hook, benefit, and the end card. These cost no extra credits, so 3 scenes give you 4 ads.
+- Each raw clip
+
+Works for three kinds of business, each with its own camera moves, wording, and buttons:
+
+| Type | Upload | Example moves |
+|---|---|---|
+| **Product** | a photo of the item | 360° spin, orbit, drop-in, close-up |
+| **Service** | a photo of your work, team, or a before/after | bring the scene to life, light sweep, camera arc |
+| **Website / app** | a screenshot | slow push-in, gentle scroll, 3D tilt (prompts tell the AI not to change any on-screen text) |
+
+AI video models can still blur or garble small text, so for websites use big, simple screens and the "Slow push-in" scene.
 
 No key? Click **Free demo** to preview the layout without the AI motion. Get a key with free credits at https://magichour.ai/developer.
 
