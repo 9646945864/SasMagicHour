@@ -1,5 +1,5 @@
-// GET ?id=<project id>[&type=image]  ->  { status, credits_charged, url, error }
-// type=image checks an AI Image Editor job; otherwise a video job (scenes and UGC clips).
+// GET ?id=<project id>[&type=image|audio]  ->  { status, credits_charged, url, error }
+// type=image: AI Image Editor job. type=audio: voice or music job. Otherwise a video job (scenes, UGC clips).
 import { route, getKey, mh, query, HttpError } from "./_mh.js";
 
 export default route({
@@ -8,7 +8,7 @@ export default route({
     const q = query(req);
     const id = q.get("id") || "";
     if (!/^[A-Za-z0-9_-]{4,100}$/.test(id)) throw new HttpError(400, "Bad project id.");
-    const kind = q.get("type") === "image" ? "image-projects" : "video-projects";
+    const kind = { image: "image-projects", audio: "audio-projects" }[q.get("type")] || "video-projects";
     const p = await mh(key, `/v1/${kind}/${id}`);
     return {
       status: p.status,

@@ -11,7 +11,7 @@ const MOCK = !!process.env.MH_MOCK;
 if (MOCK) process.env.MH_BASE = `http://localhost:${PORT}/mock`;
 
 const routes = {};
-for (const name of ["upload", "create", "status", "video", "suggest"]) {
+for (const name of ["upload", "create", "status", "video", "suggest", "voices"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
 }
 
@@ -30,6 +30,8 @@ const getMockClip = () => mockFile("clip.mp4", ["-f", "lavfi", "-i", "testsrc2=s
 // fake "talking presenter": moving test pattern plus a tone, so the audio path can be tested
 const getMockTalk = () => mockFile("talk.mp4", ["-f", "lavfi", "-i", "testsrc=size=480x854:rate=30:duration=4",
   "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"]);
+const getMockVoice = () => mockFile("voice.mp3", ["-f", "lavfi", "-i", "sine=frequency=600:duration=5"]);
+const getMockMusic = () => mockFile("music.mp3", ["-f", "lavfi", "-i", "sine=frequency=220:duration=20"]);
 const getMockImg = () => mockFile("presenter.jpg", ["-f", "lavfi", "-i", "color=c=0x3355aa:size=576x1024", "-frames:v", "1"]);
 async function mock(req, res, url) {
   const send = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
@@ -40,16 +42,27 @@ async function mock(req, res, url) {
   if (url.pathname === "/mock/v1/image-to-video") return send({ id: newId("mock"), credits_charged: 120 });
   if (url.pathname === "/mock/v1/ai-ugc-ad") return send({ id: newId("mockugc"), credits_charged: 300 });
   if (url.pathname === "/mock/v1/ai-image-editor") return send({ id: newId("mockimg"), credits_charged: 50 });
-  if (url.pathname.startsWith("/mock/v1/video-projects/") || url.pathname.startsWith("/mock/v1/image-projects/")) {
+  if (url.pathname === "/mock/v1/ai-voice-generator") return send({ id: newId("mockvoice"), credits_charged: 10 });
+  if (url.pathname === "/mock/v1/ai-music-generator") return send({ id: newId("mockmusic"), credits_charged: 20 });
+  if (url.pathname === "/mock/v1/voices")
+    return send({ voices: [
+      { id: "cv-0001", name: "Ashley", preview_url: `http://localhost:${PORT}/mock/voice.mp3` },
+      { id: "cv-0002", name: "Marcus", preview_url: `http://localhost:${PORT}/mock/voice.mp3` },
+      { id: "Morgan Freeman", name: "Morgan Freeman", preview_url: null },   // must be filtered out
+    ], next_cursor: null });
+  if (/^\/mock\/v1\/(video|image|audio)-projects\//.test(url.pathname)) {
     const id = url.pathname.split("/").pop(), n = (mockPolls.get(id) || 0) + 1;
     mockPolls.set(id, n);
-    const file = id.startsWith("mockimg") ? "presenter.jpg" : id.startsWith("mockugc") ? "talk.mp4" : "clip.mp4";
-    const credits = id.startsWith("mockimg") ? 50 : id.startsWith("mockugc") ? 300 : 120;
+    const pick = (img, ugc, voice, music, other) => id.startsWith("mockimg") ? img : id.startsWith("mockugc") ? ugc
+      : id.startsWith("mockvoice") ? voice : id.startsWith("mockmusic") ? music : other;
+    const file = pick("presenter.jpg", "talk.mp4", "voice.mp3", "music.mp3", "clip.mp4");
+    const credits = pick(50, 300, 10, 20, 120);
     return send(n < 2 ? { id, status: "rendering", credits_charged: credits, downloads: [] }
       : { id, status: "complete", credits_charged: credits, downloads: [{ url: `http://localhost:${PORT}/mock/${file}` }] });
   }
   const files = { "/mock/clip.mp4": [getMockClip, "video/mp4"], "/mock/talk.mp4": [getMockTalk, "video/mp4"],
-    "/mock/presenter.jpg": [getMockImg, "image/jpeg"] };
+    "/mock/presenter.jpg": [getMockImg, "image/jpeg"], "/mock/voice.mp3": [getMockVoice, "audio/mpeg"],
+    "/mock/music.mp3": [getMockMusic, "audio/mpeg"] };
   if (files[url.pathname]) {
     const [get, type] = files[url.pathname];
     res.writeHead(200, { "content-type": type });

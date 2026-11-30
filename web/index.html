@@ -83,6 +83,10 @@
   .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
   .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
   footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
+  .mixer{display:grid;gap:6px;margin-top:12px}
+  .mixer label{display:grid;grid-template-columns:90px 1fr 48px;align-items:center;gap:10px;margin:0;color:var(--text)}
+  .mixer input{padding:0;accent-color:var(--accent)}
+  .mixer span{font-size:12px;color:var(--muted);text-align:right}
   label.check{display:flex;gap:8px;align-items:center;color:var(--text);margin-top:14px;cursor:pointer}
   label.check input{width:auto;margin:0;accent-color:var(--accent)}
   label.check .hint{margin:0}
@@ -184,6 +188,7 @@
         <label for="action" style="margin-top:10px">Custom movement (optional)</label>
         <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
         <label class="check"><input type="checkbox" id="singles" checked> Also make a short ad from each scene <span class="hint">(free: no extra credits, adds ~8 s of editing per scene)</span></label>
+        <label class="check"><input type="checkbox" id="endFrame" checked> Keep it accurate: start and end every clip on your photo <span class="hint">(stops the AI inventing parts it can't see, like the back of a chair; less wild motion)</span></label>
       </div>
 
       <div class="part">
@@ -207,6 +212,47 @@
             <div><label>&nbsp;</label><div class="hint" id="ugcInfo">Free demo shows a placeholder for this clip.</div></div>
           </div>
         </div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>🔊 Sound</b><span>ads with sound do better; voiceover and AI music use a few extra credits</span></div>
+
+        <label class="check"><input type="checkbox" id="voOn"> Add an AI voiceover <span class="hint">(Magic Hour AI Voice)</span></label>
+        <div id="voBox" style="display:none">
+          <div class="keyrow" style="margin-top:8px">
+            <select id="voVoice" aria-label="Voice"><option value="">Paste your API key in step 4, then load voices</option></select>
+            <button type="button" class="ghost small" id="voLoad">Load voices</button>
+            <button type="button" class="ghost small" id="voPlay" title="Hear a sample of this voice">▶ Sample</button>
+          </div>
+          <label for="voText">What the voice says <span class="hint" id="voLen"></span></label>
+          <textarea id="voText" rows="3" maxlength="600" placeholder="Back sore after gaming? This chair is built for long sessions. Shop now."></textarea>
+          <div class="hint">If there's a talking presenter, the voiceover starts after they finish. The ad gets longer if the voiceover needs more time.</div>
+        </div>
+
+        <label for="musicSrc" style="margin-top:14px"><b>Background music</b></label>
+        <div class="row">
+          <select id="musicSrc">
+            <option value="none">No music</option>
+            <option value="ai">✨ AI music from Magic Hour (about 1 credit/second)</option>
+            <option value="file">Upload my own track</option>
+          </select>
+          <select id="musicMood" aria-label="Music mood">
+            <option value="upbeat">Upbeat pop</option><option value="energetic">Energetic / hype</option>
+            <option value="chill">Chill lo-fi</option><option value="cinematic">Cinematic / epic</option>
+            <option value="acoustic">Warm acoustic</option>
+          </select>
+        </div>
+        <div id="musicFileRow" style="display:none;margin-top:8px">
+          <input type="file" id="musicFile" accept="audio/*">
+          <div class="hint">Only use music you have the rights to use in ads.</div>
+        </div>
+
+        <div class="mixer">
+          <label>Voiceover <input type="range" id="volVoice" min="0" max="150" value="100"><span id="volVoiceV">100%</span></label>
+          <label>Presenter <input type="range" id="volPres" min="0" max="150" value="100"><span id="volPresV">100%</span></label>
+          <label>Music <input type="range" id="volMusic" min="0" max="150" value="60"><span id="volMusicV">60%</span></label>
+        </div>
+        <label class="check"><input type="checkbox" id="duck" checked> Lower the music while someone is talking</label>
       </div>
 
       <div class="part">
@@ -703,6 +749,70 @@ document.querySelectorAll("#ugcSrc .chip").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#ugcSrc .chip").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
   updateUgc();
 });
+// ------------------------------------------------------------ sound: voiceover, music, volumes
+const MUSIC_PROMPTS = {
+  upbeat: "Upbeat modern pop instrumental for a short product ad, catchy beat, bright synths, positive",
+  energetic: "High-energy hype instrumental for a social media ad, punchy drums, bass drops, exciting",
+  chill: "Chill lo-fi hip hop instrumental, relaxed beat, warm keys, cozy",
+  cinematic: "Cinematic epic instrumental, building drums and strings, powerful, trailer style",
+  acoustic: "Warm acoustic instrumental, light guitar and claps, friendly and happy",
+};
+let voices = [], musicFile = null;
+const vol = (id) => Number($(id).value) / 100;
+function defaultVoText() {
+  const parts = $("ugcOn").checked ? [val("benefit"), val("proof")] : [val("problem"), val("benefit"), val("proof")];
+  parts.push(val("cta") || "Shop now");
+  return parts.filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || ".")).join(" ");
+}
+const voSeconds = () => val("voText").split(/\s+/).filter(Boolean).length / 2.6;
+function updateSound() {
+  const on = $("voOn").checked;
+  $("voBox").style.display = on ? "" : "none";
+  if (on && !val("voText")) $("voText").value = defaultVoText();
+  $("voLen").textContent = val("voText") ? `(~${Math.ceil(voSeconds())} s)` : "";
+  const src = $("musicSrc").value;
+  $("musicFileRow").style.display = src === "file" ? "" : "none";
+  $("musicMood").style.display = src === "ai" ? "" : "none";
+  for (const id of ["volVoice", "volPres", "volMusic"]) $(id + "V").textContent = $(id).value + "%";
+}
+async function loadVoices() {
+  if (voices.length) return;
+  const key = val("key");
+  if (key.length < 10) { setStatus("Paste your Magic Hour API key in step 4 first, then load voices.", true); return; }
+  $("voLoad").disabled = true; $("voLoad").textContent = "Loading…";
+  try {
+    voices = (await api("/api/voices", key)).voices || [];
+    $("voVoice").innerHTML = voices.length ? "" : `<option value="">No voices found</option>`;
+    for (const v of voices) $("voVoice").add(new Option(`${v.name} (${v.id})`, v.id));
+    setStatus("");
+  } catch (e) { setStatus(e.message, true); }
+  finally { $("voLoad").disabled = false; $("voLoad").textContent = "Load voices"; }
+}
+$("voOn").onchange = () => { updateSound(); if ($("voOn").checked && val("key").length >= 10) loadVoices(); };
+$("voLoad").onclick = loadVoices;
+$("voPlay").onclick = () => {
+  const v = voices.find((x) => x.id === $("voVoice").value);
+  if (v?.preview_url) new Audio(v.preview_url).play().catch(() => setStatus("Couldn't play the sample.", true));
+};
+$("voText").oninput = updateSound;
+$("musicSrc").onchange = updateSound;
+$("musicFile").onchange = (e) => { musicFile = e.target.files[0] || null; };
+["volVoice", "volPres", "volMusic"].forEach((id) => $(id).addEventListener("input", updateSound));
+updateSound();
+
+// Fetch an audio file (through our proxy if the CDN blocks cross-origin) and decode it for mixing.
+async function loadAudio(urlOrBlob) {
+  let buf;
+  if (urlOrBlob instanceof Blob) buf = await urlOrBlob.arrayBuffer();
+  else {
+    let r = await fetch(urlOrBlob, { mode: "cors" }).catch(() => null);
+    if (!r?.ok) r = await fetch("/api/video?url=" + encodeURIComponent(urlOrBlob));
+    if (!r.ok) throw new Error("Couldn't download the audio.");
+    buf = await r.arrayBuffer();
+  }
+  return audioCtx().decodeAudioData(buf);
+}
+
 $("ugcFile").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
@@ -767,6 +877,11 @@ function validate(needKey) {
     if (!val("ugcScript")) return "Write what the talking presenter should say (or turn the presenter off).";
     if (ugcSrc === "upload" && !ugcPhoto) return "Add your presenter photo, or pick \"AI creates a person\".";
   }
+  if (needKey && $("voOn").checked) {
+    if (!val("voText")) return "Write what the voiceover says (or turn it off).";
+    if (!$("voVoice").value) return "Click \"Load voices\" in the Sound section and pick a voice.";
+  }
+  if ($("musicSrc").value === "file" && !musicFile) return "Choose your music file, or pick another music option.";
   if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
   return null;
 }
@@ -820,8 +935,12 @@ async function generate(demo) {
   const action = val("action");
   const angles = chosenScenes.map((k) => ({ key: k, ...MOTIONS[k] }));
   const ugcOn = $("ugcOn").checked, script = val("ugcScript");
-  if (ugcOn && !demo) audioCtx();   // must start inside the click so the presenter's voice can be recorded
+  const voOn = $("voOn").checked && !demo, musicSrc = $("musicSrc").value;
+  // the audio engine must start inside the click, or the browser won't let it make sound
+  if ((ugcOn && !demo) || voOn || musicSrc !== "none") audioCtx();
+  const sound = { voice: null, music: null };
   let scenes = [], names = [], credits = 0;
+  const notes = [];   // things that didn't work but didn't stop the ad
 
   try {
     if (demo) {
@@ -832,6 +951,8 @@ async function generate(demo) {
         scenes.unshift({ type: "image", img: photo.img, dur: ugcSeconds(), talking: true });
         names.unshift("Talking presenter (demo placeholder)");
       }
+      if ($("voOn").checked) notes.push("the AI voiceover needs your API key");
+      if (musicSrc === "ai") notes.push("AI music needs your API key");
     } else {
       const key = val("key");
       setStatus("Uploading your photo to Magic Hour…"); setBar(0.05);
@@ -868,7 +989,14 @@ async function generate(demo) {
         let prompt = a.prompt + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         await start("scene", `Scene · ${a.label}`, { file_path, prompt, seconds: SECONDS, model: $("model").value,
-          resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}` });
+          resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
+      }
+      if (voOn) await start("voice", "Voiceover (AI voice)", { type: "voice", text: val("voText"), voice: $("voVoice").value,
+        name: `photo-to-ads ${val("product")} voiceover` });
+      if (musicSrc === "ai") {
+        const adSecs = angles.length * SECONDS / 1.25 + (ugcOn ? ugcSeconds() : 0) + 3;
+        await start("music", "Background music (AI)", { type: "music", prompt: MUSIC_PROMPTS[$("musicMood").value],
+          seconds: Math.ceil(adSecs), name: `photo-to-ads ${val("product")} music` });
       }
 
       setStatus("Magic Hour is generating your clips (usually 1–4 minutes)…");
@@ -877,7 +1005,8 @@ async function generate(demo) {
         if (Date.now() > deadline) throw new Error("This is taking too long. Check your Magic Hour dashboard.");
         await sleep(4000);
         for (const j of jobs.filter((x) => !x.done)) {
-          const s = await api(`/api/status?id=${encodeURIComponent(j.id)}${j.kind === "edit" ? "&type=image" : ""}`, key);
+          const type = j.kind === "edit" ? "&type=image" : j.kind === "voice" || j.kind === "music" ? "&type=audio" : "";
+          const s = await api(`/api/status?id=${encodeURIComponent(j.id)}${type}`, key);
           j.credits = s.credits_charged || j.credits_charged;
           if (s.status === "complete" && s.url) {
             j.done = true;
@@ -885,6 +1014,10 @@ async function generate(demo) {
               // presenter photo ready: now make them talk
               j.row(`done · ${j.credits} credits`, "ok");
               await start("ugc", "Talking presenter", ugcBody({ image_url: s.url }));
+            } else if (j.kind === "voice" || j.kind === "music") {
+              j.row("downloading…");
+              try { sound[j.kind] = await loadAudio(s.url); j.row(`done · ${j.credits} credits`, "ok"); }
+              catch (e) { j.row(e.message, "err"); }
             } else {
               j.row("downloading…"); j.clip = await loadVideo(s.url, j.kind === "ugc");
               j.row(`done · ${j.credits} credits`, "ok");
@@ -903,6 +1036,12 @@ async function generate(demo) {
       if (!scenes.some((s) => !s.talking)) throw new Error("No scene clips were generated, so no ad could be made.");
     }
 
+    if (musicSrc === "file" && musicFile) {
+      try { sound.music = await loadAudio(musicFile); } catch { notes.push("your music file couldn't be read (try an MP3)"); }
+    }
+    if (voOn && !sound.voice) notes.push("the voiceover didn't work (see the list above)");
+    if (musicSrc === "ai" && !demo && !sound.music) notes.push("the AI music didn't work (see the list above)");
+
     // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
     const makeSingles = $("singles").checked && scenes.length > 1;
     const parts = 1 + (makeSingles ? scenes.length : 0), b0 = demo ? 0 : 0.7, bw = demo ? 1 : 0.3;
@@ -911,7 +1050,7 @@ async function generate(demo) {
     const KEEP_OPEN = " Keep this tab open and in front until it's done.";
     setStatus((makeSingles ? `Editing ad 1 of ${parts}: the story ad (it plays while it records)…`
       : "Editing your ad (it plays while it records)…") + KEEP_OPEN);
-    const ad = await renderStory(scenes, stepBar(0));
+    const ad = await renderStory(scenes, stepBar(0), null, sound);
     const singles = [];
     if (makeSingles) {
       const uniq = (a) => a.filter((t, i) => t && a.indexOf(t) === i);
@@ -921,16 +1060,18 @@ async function generate(demo) {
         setStatus(`Editing ad ${i + 2} of ${parts}: short ad for ${names[i]}…` + KEEP_OPEN);
         // the talking clip's captions are what the presenter says
         const words = s.talking ? [script] : [hooks[i % hooks.length], bens[i % bens.length]];
-        const one = await renderStory([s], stepBar(i + 1), words);
+        // short ads keep the music (and the presenter's own voice) but not the full-length voiceover
+        const one = await renderStory([s], stepBar(i + 1), words, { music: sound.music });
         if (one) singles.push({ ...one, name: names[i] });
       }
     }
     setBar(1);
     showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo, singles);
-    const missed = ugcOn && !demo && !scenes[0].talking;
-    setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".")
-      : missed ? "Done, but the talking presenter didn't work this time (see the list above), so the ad starts with your scenes."
-      : "Done! Download your ad below." + (ugcOn ? " Check the presenter and what they say before posting." : ""), missed);
+    if (ugcOn && !demo && !scenes[0].talking) notes.unshift("the talking presenter didn't work (see the list above), so the ad starts with your scenes");
+    const noteText = notes.length ? ` Note: ${notes.join("; ")}.` : "";
+    setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".") + noteText
+      : "Done! Download your ads below." + (ugcOn || voOn ? " Check the people and what they say before posting." : "") + noteText,
+      !demo && notes.length > 0);
   } catch (e) {
     console.error(e);
     setStatus(e.message || "Something went wrong.", true);
@@ -1078,7 +1219,8 @@ function pickMime(withAudio = false) {
 }
 
 // `custom` = caption lines to use instead of the story's (for the short per-scene ads)
-async function renderStory(scenes, onProgress, custom = null) {
+// sound = { voice: AudioBuffer, music: AudioBuffer } (both optional)
+async function renderStory(scenes, onProgress, custom = null, sound = {}) {
   $("empty").style.display = "none";
   const product = val("product"), cta = val("cta") || "Shop now", offer = val("offer");
   // Punchy: clips play faster, hard cuts instead of slow crossfades, a shorter end card.
@@ -1087,7 +1229,11 @@ async function renderStory(scenes, onProgress, custom = null) {
   const durs = scenes.map((s) => s.dur / speedOf(s));
   const starts = []; let acc = 0;
   scenes.forEach((s, i) => { starts.push(acc); acc += durs[i] - (i < scenes.length - 1 ? xf : 0); });
-  const total = acc + hold, endStart = total - hold - 0.3;
+  // voiceover starts after a talking presenter (so they don't talk over each other)
+  const voStart = !sound.voice ? 0 : scenes[0]?.talking ? (scenes.length > 1 ? starts[1] + 0.45 : durs[0] + 0.25) : 0.3;
+  const voEnd = sound.voice ? voStart + sound.voice.duration : 0;
+  // if the voiceover needs more time than the clips, hold the end card longer instead of cutting it off
+  const total = Math.max(acc + hold, voEnd + 0.8), endStart = total - hold - 0.3;
 
   let lines = custom;
   if (!lines) {
@@ -1105,14 +1251,46 @@ async function renderStory(scenes, onProgress, custom = null) {
     return { text, a, b: b - 0.05, chunks: chunkCaption(text) };
   });
 
-  // sound: route talking clips through Web Audio into the recording (not to the speakers)
+  // ---- sound mixer: presenter + voiceover + music -> master -> recording (and your speakers, so you hear it)
   const talkers = scenes.filter((s) => s.talking && s.type === "video");
-  let dest = null;
-  if (talkers.length && AC) {
+  let dest = null, master = null;
+  const sources = [];
+  if (AC && (talkers.length || sound.voice || sound.music)) {
     dest = AC.createMediaStreamDestination();
-    for (const s of talkers) {
-      s._node ||= AC.createMediaElementSource(s.el);   // allowed only once per element, so keep it
-      s._node.disconnect(); s._node.connect(dest);
+    master = AC.createGain(); master.connect(dest); master.connect(AC.destination);
+    if (talkers.length) {
+      const pres = AC.createGain(); pres.gain.value = vol("volPres"); pres.connect(master);
+      for (const s of talkers) {
+        s._node ||= AC.createMediaElementSource(s.el);   // allowed only once per element, so keep it
+        s._node.disconnect(); s._node.connect(pres);
+      }
+    }
+  }
+  // when someone is talking (presenter scenes, voiceover), so the music can dip under them
+  const speech = [];
+  scenes.forEach((s, i) => { if (s.talking) speech.push([starts[i], starts[i] + durs[i]]); });
+  if (sound.voice) speech.push([voStart, voEnd]);
+  speech.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of speech) { const last = merged.at(-1); if (last && r[0] <= last[1] + 0.3) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  function startSound() {   // called at the same moment the video timeline starts
+    if (!master) return;
+    const now = AC.currentTime;
+    if (sound.voice) {
+      const src = AC.createBufferSource(), g = AC.createGain();
+      src.buffer = sound.voice; g.gain.value = vol("volVoice");
+      src.connect(g).connect(master); src.start(now + voStart); sources.push(src);
+    }
+    if (sound.music) {
+      const src = AC.createBufferSource(), g = AC.createGain(), base = vol("volMusic");
+      src.buffer = sound.music; src.loop = true;
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(base, now + 0.4);   // fade in
+      if ($("duck").checked) for (const [a, b] of merged) {
+        g.gain.setTargetAtTime(base * 0.28, now + Math.max(0.4, a - 0.15), 0.08);       // dip under speech
+        g.gain.setTargetAtTime(base, now + b + 0.1, 0.25);
+      }
+      g.gain.setTargetAtTime(0, now + Math.max(0.5, total - 1.0), 0.3);                 // fade out at the end
+      src.connect(g).connect(master); src.start(now); src.stop(now + total + 0.2); sources.push(src);
     }
   }
   const mime = pickMime(!!dest);
@@ -1128,6 +1306,7 @@ async function renderStory(scenes, onProgress, custom = null) {
 
   await new Promise((resolve) => {
     const t0 = performance.now();
+    startSound();
     const frame = () => {
       const t = (performance.now() - t0) / 1000;
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
@@ -1178,9 +1357,14 @@ async function renderStory(scenes, onProgress, custom = null) {
   });
 
   talkers.forEach((s) => s.el.pause());
-  if (!rec) return null;
+  const cleanup = () => {
+    sources.forEach((s) => { try { s.stop(); } catch {} });
+    talkers.forEach((s) => s._node?.disconnect());
+    master?.disconnect();
+  };
+  if (!rec) { cleanup(); return null; }
   await new Promise((r) => { rec.onstop = r; rec.stop(); });
-  talkers.forEach((s) => s._node?.disconnect());
+  cleanup();
   const type = mime.split(";")[0];
   return { blob: new Blob(chunks, { type }), ext: type === "video/mp4" ? "mp4" : "webm", seconds: total };
 }

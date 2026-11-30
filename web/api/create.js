@@ -1,14 +1,22 @@
 // POST  ->  { id, credits_charged }
 // Starts one Magic Hour job. `type` picks which:
-//   "i2v"  (default)  { file_path, prompt, seconds, model, resolution, name }   image-to-video scene
+//   "i2v"  (default)  { file_path, prompt, seconds, model, resolution, name, end_frame }   image-to-video scene
 //   "edit"            { file_path, prompt, name }                                AI Image Editor: make the presenter photo
-//   "ugc"             { file_path | image_url, script, seconds, model, resolution, name }   AI UGC Ad: presenter speaks the script
+//   "ugc"             { file_path | image_url, script, seconds, model, resolution }   AI UGC Ad: presenter speaks the script
+//   "voice"           { text, voice }                                            AI Voice Generator: voiceover
+//   "music"           { prompt, seconds }                                        AI Music Generator: instrumental track
 import { route, getKey, mh, readJson, uploadBytes, allowedMediaUrl, HttpError } from "./_mh.js";
 
 const MODELS = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "kling-4.0", "seedance-2.0",
   "seedance-2.0-fast", "wan-3.0", "default"]);
 const UGC_MODELS = new Set(["ltx-2.5", "kling-3.0", "veo3.1"]);
 const RESOLUTIONS = new Set(["360p", "480p", "720p", "1080p"]);
+// Which models accept a last frame (assets.end_image_file_path), and at which resolutions (Magic Hour docs).
+const END_FRAME = {
+  "ltx-2.5": ["480p", "720p", "1080p"], "minimax-h3": ["480p", "720p", "1080p"], "kling-3.0": ["720p", "1080p"],
+  "kling-4.0": ["720p", "1080p"], "seedance-2.0": ["480p", "720p", "1080p"], "seedance-2.0-fast": ["480p", "720p"],
+  "wan-3.0": ["480p", "720p", "1080p"],
+};
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
 // The UGC endpoint needs a stored image. A finished Image Editor result is a Magic Hour
@@ -60,9 +68,33 @@ export default route({
       return { id: job.id, credits_charged: job.credits_charged };
     }
 
+    if (b.type === "voice") {
+      const text = clip(b.text, 1000);
+      if (!text) throw new HttpError(400, "Write what the voiceover should say.");
+      // only Magic Hour's regular voices (cv-0001...). Celebrity voices are refused: impersonation in an ad.
+      if (!/^cv-\d{3,5}$/.test(String(b.voice || ""))) throw new HttpError(400, "Pick a voice from the list.");
+      const job = await mh(key, "/v1/ai-voice-generator", {
+        method: "POST",
+        body: { name, style: { prompt: text, voice_name: b.voice, language: "auto" } },
+      });
+      return { id: job.id, credits_charged: job.credits_charged };
+    }
+
+    if (b.type === "music") {
+      const seconds = Math.round(Math.min(Math.max(Number(b.seconds) || 20, 15), 60));   // 1 credit per second
+      const job = await mh(key, "/v1/ai-music-generator", {
+        method: "POST",
+        body: { name, duration: seconds, style: { prompt: clip(b.prompt, 500) || "upbeat modern instrumental for a product ad", instrumental: true } },
+      });
+      return { id: job.id, credits_charged: job.credits_charged };
+    }
+
     if (!b.file_path) throw new HttpError(400, "Missing uploaded photo.");
     const model = MODELS.has(b.model) ? b.model : "ltx-2.5";
     const seconds = Math.min(Math.max(Number(b.seconds) || 5, 3), 10);
+    const assets = { image_file_path: b.file_path };
+    // ending on the same photo stops the AI drifting to sides of the product it has never seen
+    if (b.end_frame && END_FRAME[model]?.includes(resolution)) assets.end_image_file_path = b.file_path;
     const job = await mh(key, "/v1/image-to-video", {
       method: "POST",
       body: {
@@ -72,9 +104,9 @@ export default route({
         resolution,
         audio: false,
         style: { prompt: clip(b.prompt, 2000) },
-        assets: { image_file_path: b.file_path },
+        assets,
       },
     });
-    return { id: job.id, credits_charged: job.credits_charged };
+    return { id: job.id, credits_charged: job.credits_charged, end_frame: !!assets.end_image_file_path };
   },
 });
