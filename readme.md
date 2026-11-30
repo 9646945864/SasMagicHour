@@ -2,7 +2,12 @@
 
 **Turn one product photo into a set of vertical video ads, using the [Magic Hour API](https://magichour.ai/api).**
 
-Small businesses need video ads for TikTok, Reels, and Shorts, but most can't pay an editor for every product. This script takes one photo and makes several 9:16 ads. Each ad gets a different camera style, a hook caption, and your call to action, and the script logs exactly what each one cost.
+Small businesses need video ads for TikTok, Reels, and Shorts, but most can't pay an editor for every product. This script takes one photo and makes:
+
+- **One story ad (12 to 20s):** problem hook, benefit, proof, then an end card with your offer and a call-to-action button, stitched from several Magic Hour clips with smooth transitions
+- **Short single-scene ads**, one per camera style
+
+Captions are big, animated, and highlight key words in yellow. The script logs exactly what each clip cost.
 
 ![Example output](examples/dry_run_grid.jpg)
 *Free test run (`--dry-run`) on a sample photo. In a real run, Magic Hour generates the camera motion.*
@@ -15,7 +20,7 @@ Small businesses need video ads for TikTok, Reels, and Shorts, but most can't pa
 1. Uploads your photo once to Magic Hour
 2. Queues one **image-to-video** job per ad style, all at the same time, so they render in parallel
 3. Downloads each clip when it's ready
-4. Crops to 9:16 and adds the captions locally with ffmpeg (free, no extra credits)
+4. Crops to 9:16, stitches the story ad, adds animated captions, end card, and music locally with ffmpeg (free, no extra credits)
 5. Writes `results.csv` and `summary.md` with the credits and time for every ad
 
 Ad styles: **hero** (slow push-in), **benefit** (orbit), **lifestyle** (real-life setting), **reveal** (light sweep), **detail** (macro), **energy** (fast and bold).
@@ -48,13 +53,25 @@ python ad_generator.py --image examples/sample_product.jpg --product "Juniper Co
 **2. Real run** (shows the cost estimate and asks before spending credits):
 
 ```bash
-python ad_generator.py --image product.jpg --product "Your Product" \
-  --benefit "Your main benefit" --cta "Order at yoursite.com" --count 3
+python ad_generator.py --image product.jpg --product "Ember Mug" \
+  --problem "Is your coffee *cold* by 9am?" \
+  --benefit "Hot coffee for *3 hours*" \
+  --proof "Rated *4.8* by 2,000 buyers" \
+  --offer "20% off this week" --cta "Shop now" \
+  --music song.mp3 --count 3
 ```
+
+Wrap words in `*stars*` to highlight them in yellow. Numbers are highlighted automatically. Only use a `--proof` line that's actually true.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--count` | 3 | number of ads (1 to 6) |
+| `--problem` | — | opening hook phrased as the customer's problem |
+| `--proof` | — | a true proof line (rating, reviews, a fact) |
+| `--offer` | — | offer shown on the end card |
+| `--music` | — | music file you have the rights to (ads with sound do better) |
+| `--format` | both | `story`, `singles`, or `both` |
+| `--no-tag` | off | hide the "Made with the Magic Hour API" tag |
+| `--count` | 3 | number of Magic Hour clips (1 to 6) |
 | `--seconds` | 5 | length of each clip |
 | `--model` | ltx-2.5 | any Magic Hour image-to-video model |
 | `--resolution` | 480p | 360p / 480p / 720p / 1080p |
@@ -68,7 +85,8 @@ python ad_generator.py --image product.jpg --product "Your Product" \
 
 ```
 ads/
-  ad_01_hero.mp4 ...   finished 1080x1920 ads
+  story_ad.mp4         the full story ad
+  ad_01_hero.mp4 ...   short single-scene ads
   grid.jpg             every ad side by side
   results.csv          hook, model, credits, render time per ad
   summary.md           totals for the whole run
