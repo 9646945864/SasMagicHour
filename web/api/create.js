@@ -51,9 +51,10 @@ export default route({
       const model = UGC_MODELS.has(b.model) ? b.model : "ltx-2.5";
       // whole seconds; kling-3.0 needs at least 3, keep it short for an ad opener
       const seconds = Math.round(Math.min(Math.max(Number(b.seconds) || 5, 3), 10));
+      // note: this endpoint rejects unknown fields, and unlike the others it has no `name`
       const job = await mh(key, "/v1/ai-ugc-ad", {
         method: "POST",
-        body: { name, script, end_seconds: seconds, model, resolution: resolution === "360p" ? "480p" : resolution,
+        body: { script, end_seconds: seconds, model, resolution: resolution === "360p" ? "480p" : resolution,
           assets: { image_file_path: await storedImage(key, b) } },
       });
       return { id: job.id, credits_charged: job.credits_charged };
