@@ -12,8 +12,7 @@ Captions are big, animated, and highlight key words in yellow. The script logs e
 ![Example output](examples/dry_run_grid.jpg)
 *Free test run (`--dry-run`) on a sample photo. In a real run, Magic Hour generates the camera motion.*
 
-<!-- After your first real run, replace the image above with your real grid.jpg and add your numbers:
-     "1 photo → 6 ads in X minutes for Y credits" -->
+Prefer a browser? The [`web/`](web/) folder is the same tool as a web app you can deploy on Vercel. See [web/readme.md](web/readme.md).
 
 ## How it works
 
@@ -30,8 +29,8 @@ Ad styles: **hero** (slow push-in), **benefit** (orbit), **lifestyle** (real-lif
 You need Python 3.9+.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/photo-to-ads.git
-cd photo-to-ads
+git clone https://github.com/9646945864/SasMagicHour.git
+cd SasMagicHour
 pip install -r requirements.txt
 ```
 
@@ -46,8 +45,8 @@ MAGIC_HOUR_API_KEY=your_key_here
 **1. Free test** (no API calls, no credits):
 
 ```bash
-python ad_generator.py --image examples/sample_product.jpg --product "Juniper Cold Brew" \
-  --benefit "Smooth coffee, zero bitterness" --cta "Order at juniper.co" --dry-run
+python ad_generator.py --image test.jpeg --product "Eureka Gaming Chair" \
+  --benefit "Built for *long* gaming sessions" --cta "Shop now" --dry-run
 ```
 
 **2. Real run** (shows the cost estimate and asks before spending credits):
