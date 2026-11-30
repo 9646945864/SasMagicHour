@@ -103,31 +103,68 @@ function prompt({ kind, product, feature, audience }) {
   ].filter(Boolean).join("\n");
 }
 
+// Try the configured model with a strict JSON schema first. If Google rejects the request
+// itself (400/404: unknown model, unsupported setting), retry with simpler settings and then
+// with the "latest Flash" alias, so one renamed model or changed parameter can't break the button.
+// Note: Gemini 3+ models reject `temperature`, so it is deliberately not sent.
 async function askGemini(key, image, info) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL())}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "x-goog-api-key": key, "content-type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [
-        { inline_data: { mime_type: "image/jpeg", data: image } },
-        { text: prompt(info) },
-      ] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: schemaFor(info.kind), temperature: 0.9 },
-    }),
-    signal: AbortSignal.timeout(25_000),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    // log Google's reason for the site owner, show visitors something friendly
-    console.error(`[photo-to-ads] gemini ${res.status}: ${data.error?.message || ""}`.slice(0, 400));
-    throw new HttpError(502, res.status === 429
-      ? "The AI helper is busy right now. Try again in a minute, or pick from the ideas below."
-      : "The AI helper couldn't read this photo. Pick from the ideas below instead.");
+  const attempts = [
+    { model: MODEL(), schema: true },
+    { model: MODEL(), schema: false },
+    { model: "gemini-flash-latest", schema: false },
+  ].filter((a, i, all) => all.findIndex((b) => b.model === a.model && b.schema === a.schema) === i);
+
+  let last = null;
+  for (const a of attempts) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(a.model)}:generateContent`;
+    const generationConfig = { responseMimeType: "application/json" };
+    if (a.schema) generationConfig.responseSchema = schemaFor(info.kind);
+    let res, data;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [
+            { inline_data: { mime_type: "image/jpeg", data: image } },
+            { text: prompt(info) + (a.schema ? "" : "\nReply with only a JSON object with keys: product, category, feature, audience, hooks (array of 3), benefits (array of 3), cta, scenes (array of 3).") },
+          ] }],
+          generationConfig,
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch (e) {
+      console.error(`[photo-to-ads] gemini ${a.model}: ${e?.name === "TimeoutError" ? "timed out" : e?.message}`);
+      throw new HttpError(504, "The AI helper took too long. Try again, or pick from the ideas below.");
+    }
+
+    if (res.ok) {
+      const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("")
+        .replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "");
+      try { return JSON.parse(text); }
+      catch {
+        console.error(`[photo-to-ads] gemini ${a.model}: unreadable answer: ${text.slice(0, 200)}`);
+        last = { status: 200, msg: "unreadable answer" };
+        continue;
+      }
+    }
+
+    // log Google's exact reason for the site owner (Vercel → Logs)
+    const msg = data.error?.message || "";
+    console.error(`[photo-to-ads] gemini ${a.model} (schema ${a.schema ? "on" : "off"}) -> ${res.status}: ${msg}`.slice(0, 500));
+    last = { status: res.status, msg };
+    if (res.status !== 400 && res.status !== 404) break;        // key, quota or outage: retrying won't help
+    if (/api key/i.test(msg)) break;                              // invalid key comes back as a 400
   }
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  try { return JSON.parse(text); }
-  catch { throw new HttpError(502, "The AI helper gave an unreadable answer. Try again."); }
+
+  // a message the visitor can act on, plus the code so the site owner can find it in the logs
+  const s = last?.status, m = last?.msg || "";
+  const why = /api key/i.test(m) || s === 401 || s === 403
+    ? "This site's Gemini API key isn't working. (Site owner: check GEMINI_API_KEY in Vercel.)"
+    : s === 429 ? "The AI helper is busy or out of quota right now. Try again later."
+    : "The AI helper couldn't read this photo.";
+  throw new HttpError(502, `${why} Pick from the ideas below instead. (Gemini error ${s ?? "?"})`);
 }
 
 // fake answers for local testing (MH_MOCK=1, no Gemini key)
