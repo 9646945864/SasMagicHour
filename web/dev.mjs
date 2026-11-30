@@ -52,19 +52,7 @@ http.createServer(async (req, res) => {
   try {
     if (MOCK && url.pathname.startsWith("/mock/")) return mock(req, res, url);
     const mod = routes[url.pathname];
-    if (mod) {
-      const handler = mod[req.method];
-      if (!handler) { res.writeHead(405); return res.end(); }
-      const chunks = [];
-      for await (const c of req) chunks.push(c);
-      const request = new Request(url, {
-        method: req.method, headers: req.headers,
-        body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks),
-      });
-      const r = await handler(request);
-      res.writeHead(r.status, Object.fromEntries(r.headers));
-      return res.end(Buffer.from(await r.arrayBuffer()));
-    }
+    if (mod) return mod.default(req, res);   // same classic (req, res) handler Vercel runs
     if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html" });
       return res.end(await readFile(new URL("./index.html", import.meta.url)));
