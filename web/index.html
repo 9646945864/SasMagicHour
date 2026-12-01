@@ -224,9 +224,9 @@
             <button type="button" class="ghost small" id="voLoad">Load voices</button>
             <button type="button" class="ghost small" id="voPlay" title="Hear a sample of this voice">▶ Sample</button>
           </div>
-          <label for="voText">What the voice says <span class="hint" id="voLen"></span></label>
-          <textarea id="voText" rows="3" maxlength="600" placeholder="Back sore after gaming? This chair is built for long sessions. Shop now."></textarea>
-          <div class="hint">If there's a talking presenter, the voiceover starts after they finish. The ad gets longer if the voiceover needs more time.</div>
+          <label for="voText">What the voice says: <b>one line per scene</b> <span class="hint" id="voLen"></span></label>
+          <textarea id="voText" rows="4" maxlength="600" placeholder="Back sore after gaming?&#10;This chair is built for long sessions.&#10;Shop now."></textarea>
+          <div class="hint">Line 1 plays with scene 1, line 2 with scene 2, and so on; the <b>last line</b> plays on the end card. The captions show the same words. If there's a talking presenter, the voice starts after they finish. Short lines (under ~10 words) fit a scene best.</div>
         </div>
 
         <label for="musicSrc" style="margin-top:14px"><b>Background music</b></label>
@@ -590,7 +590,7 @@ function renderScenes() {
       if (chosenScenes.includes(k)) chosenScenes = chosenScenes.filter((x) => x !== k);
       else if (chosenScenes.length < 4) chosenScenes.push(k);
       else return setStatus("Up to 4 scenes. Unselect one first.", true);
-      setStatus(""); renderScenes(); updateEstimate();
+      setStatus(""); renderScenes(); updateEstimate(); updateSound();
     };
     box.appendChild(b);
   }
@@ -760,17 +760,23 @@ const MUSIC_PROMPTS = {
 };
 let voices = [], musicFile = null;
 const vol = (id) => Number($(id).value) / 100;
+// one line per scene (hook, benefit, proof, then more benefit ideas if needed), then the call to action
 function defaultVoText() {
-  const parts = $("ugcOn").checked ? [val("benefit"), val("proof")] : [val("problem"), val("benefit"), val("proof")];
-  parts.push(val("cta") || "Shop now");
-  return parts.filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || ".")).join(" ");
+  const pool = [...($("ugcOn").checked ? [] : [val("problem")]), val("benefit"), val("proof"), ...options().benefit]
+    .filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || "."));
+  const body = pool.filter((t, i) => pool.indexOf(t) === i).slice(0, Math.max(1, chosenScenes.length));
+  const site = val("site").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return [...body, (val("cta") || "Shop now") + (site ? ` at ${site}.` : ".")].join("\n");
 }
-const voSeconds = () => val("voText").split(/\s+/).filter(Boolean).length / 2.6;
+const voLines = () => val("voText").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 6);
+const voSeconds = () => voLines().join(" ").split(/\s+/).filter(Boolean).length / 2.6;
 function updateSound() {
   const on = $("voOn").checked;
   $("voBox").style.display = on ? "" : "none";
   if (on && !val("voText")) $("voText").value = defaultVoText();
-  $("voLen").textContent = val("voText") ? `(~${Math.ceil(voSeconds())} s)` : "";
+  const n = voLines().length, want = chosenScenes.length + 1;   // a line per scene + the end card
+  $("voLen").textContent = !n ? "" : `(${n} line${n > 1 ? "s" : ""}, ~${Math.ceil(voSeconds())} s` +
+    (n !== want ? `; you have ${chosenScenes.length} scene${chosenScenes.length === 1 ? "" : "s"}, so ${want} lines fit best)` : ")");
   const src = $("musicSrc").value;
   $("musicFileRow").style.display = src === "file" ? "" : "none";
   $("musicMood").style.display = src === "ai" ? "" : "none";
@@ -1005,7 +1011,9 @@ async function generate(demo) {
         const row = jobRow(label);
         try {
           const j = await api("/api/create", key, { method: "POST", body: JSON.stringify(body) });
-          row("queued"); jobs.push({ ...j, kind, row, label, done: false });
+          const job = { ...j, kind, row, label, done: false };
+          row("queued"); jobs.push(job);
+          return job;
         } catch (e) {
           if (kind === "scene") throw e;
           row(e.message.replace(/^\/api\/create failed \(\d+\):\s*/, ""), "err");   // presenter is optional: keep going
@@ -1030,8 +1038,14 @@ async function generate(demo) {
         await start("scene", `Scene · ${a.label}`, { file_path, prompt, seconds: SECONDS, model: $("model").value,
           resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
       }
-      if (voOn) await start("voice", "Voiceover (AI voice)", { type: "voice", text: val("voText"), voice: $("voVoice").value,
-        name: `photo-to-ads ${val("product")} voiceover` });
+      if (voOn) {   // one short recording per line, so each can be placed with its own scene
+        sound.voiceLines = voLines().map((text) => ({ text, buf: null }));
+        for (const [i, text] of voLines().entries()) {
+          const j = await start("voice", `Voiceover line ${i + 1}`, { type: "voice", text: plainText(text), voice: $("voVoice").value,
+            name: `photo-to-ads ${val("product")} voiceover ${i + 1}` });
+          if (j) j.line = i;
+        }
+      }
       if (musicSrc === "ai") {
         const adSecs = angles.length * SECONDS / 1.25 + (ugcOn ? ugcSeconds() : 0) + 3;
         await start("music", "Background music (AI)", { type: "music", prompt: MUSIC_PROMPTS[$("musicMood").value],
@@ -1065,7 +1079,11 @@ async function generate(demo) {
               await start("ugc", "Talking presenter", ugcBody({ image_url: s.url }));
             } else if (j.kind === "voice" || j.kind === "music") {
               j.row("downloading…");
-              try { sound[j.kind] = await loadAudio(s.url); j.row(`done · ${j.credits} credits`, "ok"); }
+              try {
+                const buf = await loadAudio(s.url);
+                if (j.kind === "voice") sound.voiceLines[j.line].buf = buf; else sound.music = buf;
+                j.row(`done · ${j.credits} credits`, "ok");
+              }
               catch (e) { j.row(e.message, "err"); }
             } else {
               j.row("downloading…"); j.clip = await loadVideo(s.url, j.kind === "ugc");
@@ -1078,7 +1096,7 @@ async function generate(demo) {
         setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / Math.max(jobs.length, 1)));
         // all scenes done but the presenter / voice / music still going: offer to go without them
         const scenesDone = jobs.filter((j) => j.kind === "scene").every((j) => j.done) && jobs.some((j) => j.kind === "scene" && j.clip);
-        const waitingOn = [...new Set(jobs.filter((j) => !j.done && j.kind !== "scene").map((j) => j.label.replace(/ \(.*\)$/, "").toLowerCase()))];
+        const waitingOn = [...new Set(jobs.filter((j) => !j.done && j.kind !== "scene").map((j) => j.label.replace(/ \(.*\)$| line \d+$/g, "").toLowerCase()))];
         skipBtn.style.display = scenesDone && waitingOn.length ? "" : "none";
         if (scenesDone && waitingOn.length) skipBtn.textContent = `Don't wait for the ${waitingOn.join(" and ")}: make the ads now`;
       }
@@ -1086,7 +1104,7 @@ async function generate(demo) {
       for (const j of jobs.filter((x) => !x.done)) {
         j.done = true; j.skipped = true;
         j.row("skipped (Magic Hour may still finish and charge it)", "err");
-        notes.push(`skipped the ${j.label.replace(/ \(.*\)$/, "").toLowerCase()}`);
+        notes.push(`skipped the ${j.label.replace(/ \(.*\)$| line \d+$/g, "").toLowerCase()}`);
       }
       // talking presenter first, then the product scenes
       const got = [...jobs.filter((j) => j.kind === "ugc" && j.clip), ...jobs.filter((j) => j.kind === "scene" && j.clip)];
@@ -1100,7 +1118,9 @@ async function generate(demo) {
       try { sound.music = await loadAudio(musicFile); } catch { notes.push("your music file couldn't be read (try an MP3)"); }
     }
     const noted = (word) => notes.some((n) => n.includes(word));   // e.g. already "skipped the voiceover"
-    if (voOn && !sound.voice && !noted("voiceover")) notes.push("the voiceover didn't work (see the list above)");
+    const voGot = (sound.voiceLines || []).filter((l) => l.buf).length, voWant = (sound.voiceLines || []).length;
+    if (voOn && voGot < voWant && !noted("voiceover"))
+      notes.push(voGot ? `${voWant - voGot} voiceover line(s) didn't work, so those parts are silent` : "the voiceover didn't work (see the list above)");
     if (musicSrc === "ai" && !demo && !sound.music && !noted("music")) notes.push("the AI music didn't work (see the list above)");
 
     // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
@@ -1132,7 +1152,7 @@ async function generate(demo) {
     if (ugcOn && !demo && !scenes[0].talking && !noted("presenter")) notes.unshift("the talking presenter didn't work (see the list above), so the ad starts with your scenes");
     const noteText = notes.length ? ` Note: ${notes.join("; ")}.` : "";
     setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".") + noteText
-      : "Done! Download your ads below." + (scenes[0]?.talking || sound.voice ? " Check the people and what they say before posting." : "") + noteText,
+      : "Done! Download your ads below." + (scenes[0]?.talking || voGot ? " Check the people and what they say before posting." : "") + noteText,
       !demo && notes.length > 0);
   } catch (e) {
     console.error(e);
@@ -1294,33 +1314,59 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
   const durs = scenes.map((s) => s.dur / speedOf(s));
   const starts = []; let acc = 0;
   scenes.forEach((s, i) => { starts.push(acc); acc += durs[i] - (i < scenes.length - 1 ? xf : 0); });
-  // voiceover starts after a talking presenter (so they don't talk over each other)
-  const voStart = !sound.voice ? 0 : scenes[0]?.talking ? (scenes.length > 1 ? starts[1] + 0.45 : durs[0] + 0.25) : 0.3;
-  const voEnd = sound.voice ? voStart + sound.voice.duration : 0;
-  // if the voiceover needs more time than the clips, hold the end card longer instead of cutting it off
-  const total = Math.max(acc + hold, voEnd + 0.8), endStart = total - hold - 0.3;
-
-  let lines = custom;
-  if (!lines) {
-    // with a talking presenter first, their words caption the first scene and the hook isn't repeated
-    lines = scenes[0]?.talking ? [val("ugcScript"), val("benefit")] : [val("problem"), val("benefit")];
-    if (val("proof")) lines.push(val("proof"));
-    lines.push(...options().benefit.filter((t) => t !== val("benefit")));
+  // ---- voiceover plan: one recorded line per scene, each starting with its scene (never before), and the
+  // captions show the same words, timed to the speech. The last line (the call to action) plays on the end card.
+  const vl = (sound.voiceLines || []).filter((l) => l?.buf);
+  const voicePlan = [];   // { buf, text, at, end, cta }
+  let total, endStart, caps;
+  if (vl.length) {
+    const talkFirst = !!scenes[0]?.talking;
+    const body = vl.length > 1 ? vl.slice(0, -1) : vl, ctaLine = vl.length > 1 ? vl.at(-1) : null;
+    let t = talkFirst ? (scenes.length > 1 ? starts[1] + 0.3 : durs[0] + 0.25) : 0.2;   // after the presenter
+    body.forEach((l, i) => {
+      const k = (talkFirst ? 1 : 0) + i;   // the scene this line belongs to
+      const at = Math.max(t, k < scenes.length ? starts[k] + (k ? 0.2 : 0.1) : t);   // wait for its scene (or the previous line)
+      voicePlan.push({ buf: l.buf, text: l.text, at, end: at + l.buf.duration });
+      t = at + l.buf.duration + 0.25;
+    });
+    endStart = Math.max(acc - 0.3, t - 0.1);   // the end card waits for the last scene line to finish
+    if (ctaLine) voicePlan.push({ buf: ctaLine.buf, text: ctaLine.text, at: endStart + 0.35, end: endStart + 0.35 + ctaLine.buf.duration, cta: true });
+    total = Math.max(endStart + 0.3 + hold, voicePlan.at(-1).end + 0.6);
+    caps = [];
+    if (talkFirst) {
+      const b = (scenes.length > 1 ? starts[1] : endStart) - 0.05;
+      caps.push({ text: val("ugcScript"), a: 0.1, b, chunks: chunkCaption(val("ugcScript")) });
+    }
+    const said = voicePlan.filter((v) => !v.cta);
+    said.forEach((v, i) => {
+      const next = said[i + 1]?.at ?? endStart;
+      // words pop in while they're spoken (sp = speaking time), then the last bit stays until the next line
+      caps.push({ text: v.text, a: v.at, b: Math.max(v.at + 0.6, Math.min(next, endStart) - 0.05), sp: v.buf.duration, chunks: chunkCaption(v.text) });
+    });
+  } else {
+    total = acc + hold; endStart = total - hold - 0.3;
+    let lines = custom;
+    if (!lines) {
+      // with a talking presenter first, their words caption the first scene and the hook isn't repeated
+      lines = scenes[0]?.talking ? [val("ugcScript"), val("benefit")] : [val("problem"), val("benefit")];
+      if (val("proof")) lines.push(val("proof"));
+      lines.push(...options().benefit.filter((t) => t !== val("benefit")));
+    }
+    const spans = scenes.length === 1 && lines.length === 1 ? [[0.1, endStart]]
+      : scenes.length === 1
+      ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
+      : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
+    caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => {
+      const text = lines[i] || lines.at(-1);
+      return { text, a, b: b - 0.05, chunks: chunkCaption(text) };
+    });
   }
-  const spans = scenes.length === 1 && lines.length === 1 ? [[0.1, endStart]]
-    : scenes.length === 1
-    ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
-    : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
-  const caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => {
-    const text = lines[i] || lines.at(-1);
-    return { text, a, b: b - 0.05, chunks: chunkCaption(text) };
-  });
 
   // ---- sound mixer: presenter + voiceover + music -> master -> recording (and your speakers, so you hear it)
   const talkers = scenes.filter((s) => s.talking && s.type === "video");
   let dest = null, master = null;
   const sources = [];
-  if (AC && (talkers.length || sound.voice || sound.music)) {
+  if (AC && (talkers.length || voicePlan.length || sound.music)) {
     dest = AC.createMediaStreamDestination();
     master = AC.createGain(); master.connect(dest); master.connect(AC.destination);
     if (talkers.length) {
@@ -1334,17 +1380,19 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
   // when someone is talking (presenter scenes, voiceover), so the music can dip under them
   const speech = [];
   scenes.forEach((s, i) => { if (s.talking) speech.push([starts[i], starts[i] + durs[i]]); });
-  if (sound.voice) speech.push([voStart, voEnd]);
+  for (const v of voicePlan) speech.push([v.at, v.end]);
   speech.sort((a, b) => a[0] - b[0]);
   const merged = [];
   for (const r of speech) { const last = merged.at(-1); if (last && r[0] <= last[1] + 0.3) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
   function startSound() {   // called at the same moment the video timeline starts
     if (!master) return;
     const now = AC.currentTime;
-    if (sound.voice) {
-      const src = AC.createBufferSource(), g = AC.createGain();
-      src.buffer = sound.voice; g.gain.value = vol("volVoice");
-      src.connect(g).connect(master); src.start(now + voStart); sources.push(src);
+    if (voicePlan.length) {
+      const g = AC.createGain(); g.gain.value = vol("volVoice"); g.connect(master);
+      for (const v of voicePlan) {
+        const src = AC.createBufferSource();
+        src.buffer = v.buf; src.connect(g); src.start(now + v.at); sources.push(src);
+      }
     }
     if (sound.music) {
       const src = AC.createBufferSource(), g = AC.createGain(), base = vol("volMusic");
@@ -1403,7 +1451,13 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
         if (t < c.a || t > c.b) continue;
         if (P) {
           // word-by-word: each 1-3 word chunk pops in big, then settles
-          const per = (c.b - c.a) / c.chunks.length, n = Math.min(c.chunks.length - 1, Math.floor((t - c.a) / per));
+          // with a voiceover, words pop in at speaking pace (c.sp); the last chunk then stays on screen
+          const speak = c.sp ? Math.min(c.b - c.a, c.sp) : c.b - c.a;
+          if (c.sp && t > c.a + speak + 0.15) {   // line fully spoken: show it whole until the next one
+            drawCaption(c.text, Math.min(1, (c.b - t) / 0.15), 0, 1, 96);
+            continue;
+          }
+          const per = speak / c.chunks.length, n = Math.min(c.chunks.length - 1, Math.floor((t - c.a) / per));
           const age = t - (c.a + n * per);
           const scale = age < 0.14 ? 1.35 - 0.35 * (age / 0.14) : 1;
           const fout = n === c.chunks.length - 1 ? Math.min(1, (c.b - t) / 0.15) : 1;

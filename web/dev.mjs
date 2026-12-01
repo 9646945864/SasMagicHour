@@ -30,7 +30,7 @@ const getMockClip = () => mockFile("clip.mp4", ["-f", "lavfi", "-i", "testsrc2=s
 // fake "talking presenter": moving test pattern plus a tone, so the audio path can be tested
 const getMockTalk = () => mockFile("talk.mp4", ["-f", "lavfi", "-i", "testsrc=size=480x854:rate=30:duration=4",
   "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"]);
-const getMockVoice = () => mockFile("voice.mp3", ["-f", "lavfi", "-i", "sine=frequency=600:duration=5"]);
+const getMockVoice = () => mockFile("voice2s.mp3", ["-f", "lavfi", "-i", "sine=frequency=600:duration=2"]);   // one short spoken line
 const getMockMusic = () => mockFile("music.mp3", ["-f", "lavfi", "-i", "sine=frequency=220:duration=20"]);
 const getMockImg = () => mockFile("presenter.jpg", ["-f", "lavfi", "-i", "color=c=0x3355aa:size=576x1024", "-frames:v", "1"]);
 async function mock(req, res, url) {
