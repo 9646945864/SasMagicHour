@@ -292,6 +292,7 @@
       <div class="bar" id="bar"><i></i></div>
       <div id="status" role="status"></div>
       <div class="jobs" id="jobs"></div>
+      <button type="button" class="ghost small" id="skipWait" style="display:none;width:100%;margin-top:10px"></button>
     </div>
   </section>
 
@@ -886,13 +887,48 @@ function validate(needKey) {
   return null;
 }
 
+// One row per Magic Hour job, with a running timer so you can see which step is slow.
+const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 function jobRow(title) {
   const el = document.createElement("div");
   el.className = "job";
   el.innerHTML = `<span></span><span class="st">waiting</span>`;
   el.firstElementChild.textContent = title;
+  el._t0 = Date.now(); el._text = "waiting"; el._live = true;
   $("jobs").appendChild(el);
-  return (text, cls = "") => { const st = el.querySelector(".st"); st.textContent = text; st.className = "st " + cls; };
+  const paint = () => { const st = el.querySelector(".st"); st.textContent = `${el._text} · ${mmss((el._end || Date.now()) - el._t0)}`; };
+  el._paint = paint; paint();
+  return (text, cls = "") => {
+    el._text = text;
+    if (cls) { el._live = false; el._end = Date.now(); }   // finished (ok/err): freeze the timer
+    el.querySelector(".st").className = "st " + cls; paint();
+  };
+}
+let rowTicker = null;
+function tickRows(on) {
+  clearInterval(rowTicker);
+  if (on) rowTicker = setInterval(() => document.querySelectorAll(".job").forEach((el) => el._live && el._paint?.()), 1000);
+}
+
+// Phones dim and lock the screen during the wait, and then pause the page. Keep it awake while working.
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* not supported or not allowed: nothing to do */ }
+}
+// the browser drops the lock when you switch away; take it back when you return mid-run
+document.addEventListener("visibilitychange", () => { if (busy && document.visibilityState === "visible") keepAwake(true); });
+
+const BASE_TITLE = document.title;
+function finishedSignal(ok) {
+  document.title = (ok ? "✅ Ads ready · " : "⚠️ Check your ads · ") + BASE_TITLE;
+  try { navigator.vibrate?.(ok ? [120, 80, 120] : 300); } catch {}
+  const reset = () => { document.title = BASE_TITLE; window.removeEventListener("focus", reset); document.removeEventListener("pointerdown", reset); };
+  window.addEventListener("focus", reset); document.addEventListener("pointerdown", reset);
 }
 
 // withAudio: keep the clip's sound (talking presenter) so it can be recorded into the ad
@@ -928,6 +964,9 @@ async function generate(demo) {
   const problem = validate(!demo);
   if (problem) return setStatus(problem, true);
   busy = true; $("go").disabled = $("demo").disabled = true;
+  keepAwake(true); tickRows(true);
+  document.title = "⏳ Making your ads… · " + BASE_TITLE;
+  let finishedOk = false;
   $("key").type = "password"; $("showkey").textContent = "Show";   // keep the key hidden while working
   $("jobs").innerHTML = ""; $("downloads").style.display = "none"; $("downloads").innerHTML = "";
   $("stats").style.display = "none";
@@ -999,14 +1038,24 @@ async function generate(demo) {
           seconds: Math.ceil(adSecs), name: `photo-to-ads ${val("product")} music` });
       }
 
-      setStatus("Magic Hour is generating your clips (usually 1–4 minutes)…");
+      setStatus("Magic Hour is generating your clips (usually under 1 minute each; a talking presenter takes longer)…");
       const deadline = Date.now() + 15 * 60 * 1000;
-      while (jobs.some((j) => !j.done)) {
+      let round = 0, skipRest = false;
+      const skipBtn = $("skipWait");
+      skipBtn.onclick = () => { skipRest = true; skipBtn.style.display = "none"; };
+      while (jobs.some((j) => !j.done) && !skipRest) {
         if (Date.now() > deadline) throw new Error("This is taking too long. Check your Magic Hour dashboard.");
-        await sleep(4000);
-        for (const j of jobs.filter((x) => !x.done)) {
+        // check quickly at first, then back off (Magic Hour recommends backoff), up to every 5 s
+        const wait = Math.min(5000, 2000 + round++ * 500);
+        for (let w = 0; w < wait && !skipRest; w += 250) await sleep(250);
+        if (skipRest) break;
+        // check every unfinished job at the same time (one by one was slow on phone networks)
+        await Promise.all(jobs.filter((x) => !x.done).map(async (j) => {
           const type = j.kind === "edit" ? "&type=image" : j.kind === "voice" || j.kind === "music" ? "&type=audio" : "";
-          const s = await api(`/api/status?id=${encodeURIComponent(j.id)}${type}`, key);
+          let s;
+          try { s = await api(`/api/status?id=${encodeURIComponent(j.id)}${type}`, key); }
+          catch (e) { j.row("checking again…"); return; }   // one hiccup on mobile data shouldn't end the run
+          if (j.done) return;
           j.credits = s.credits_charged || j.credits_charged;
           if (s.status === "complete" && s.url) {
             j.done = true;
@@ -1025,8 +1074,19 @@ async function generate(demo) {
           } else if (s.status === "error" || s.status === "canceled") {
             j.done = true; j.failed = true; j.row(s.error || s.status, "err");
           } else j.row(s.status);
-        }
+        }));
         setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / Math.max(jobs.length, 1)));
+        // all scenes done but the presenter / voice / music still going: offer to go without them
+        const scenesDone = jobs.filter((j) => j.kind === "scene").every((j) => j.done) && jobs.some((j) => j.kind === "scene" && j.clip);
+        const waitingOn = [...new Set(jobs.filter((j) => !j.done && j.kind !== "scene").map((j) => j.label.replace(/ \(.*\)$/, "").toLowerCase()))];
+        skipBtn.style.display = scenesDone && waitingOn.length ? "" : "none";
+        if (scenesDone && waitingOn.length) skipBtn.textContent = `Don't wait for the ${waitingOn.join(" and ")}: make the ads now`;
+      }
+      skipBtn.style.display = "none";
+      for (const j of jobs.filter((x) => !x.done)) {
+        j.done = true; j.skipped = true;
+        j.row("skipped (Magic Hour may still finish and charge it)", "err");
+        notes.push(`skipped the ${j.label.replace(/ \(.*\)$/, "").toLowerCase()}`);
       }
       // talking presenter first, then the product scenes
       const got = [...jobs.filter((j) => j.kind === "ugc" && j.clip), ...jobs.filter((j) => j.kind === "scene" && j.clip)];
@@ -1039,8 +1099,9 @@ async function generate(demo) {
     if (musicSrc === "file" && musicFile) {
       try { sound.music = await loadAudio(musicFile); } catch { notes.push("your music file couldn't be read (try an MP3)"); }
     }
-    if (voOn && !sound.voice) notes.push("the voiceover didn't work (see the list above)");
-    if (musicSrc === "ai" && !demo && !sound.music) notes.push("the AI music didn't work (see the list above)");
+    const noted = (word) => notes.some((n) => n.includes(word));   // e.g. already "skipped the voiceover"
+    if (voOn && !sound.voice && !noted("voiceover")) notes.push("the voiceover didn't work (see the list above)");
+    if (musicSrc === "ai" && !demo && !sound.music && !noted("music")) notes.push("the AI music didn't work (see the list above)");
 
     // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
     const makeSingles = $("singles").checked && scenes.length > 1;
@@ -1067,16 +1128,20 @@ async function generate(demo) {
     }
     setBar(1);
     showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo, singles);
-    if (ugcOn && !demo && !scenes[0].talking) notes.unshift("the talking presenter didn't work (see the list above), so the ad starts with your scenes");
+    finishedOk = true;
+    if (ugcOn && !demo && !scenes[0].talking && !noted("presenter")) notes.unshift("the talking presenter didn't work (see the list above), so the ad starts with your scenes");
     const noteText = notes.length ? ` Note: ${notes.join("; ")}.` : "";
     setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".") + noteText
-      : "Done! Download your ads below." + (ugcOn || voOn ? " Check the people and what they say before posting." : "") + noteText,
+      : "Done! Download your ads below." + (scenes[0]?.talking || sound.voice ? " Check the people and what they say before posting." : "") + noteText,
       !demo && notes.length > 0);
   } catch (e) {
     console.error(e);
     setStatus(e.message || "Something went wrong.", true);
   } finally {
     busy = false; $("go").disabled = $("demo").disabled = false;
+    $("skipWait").style.display = "none";
+    keepAwake(false); tickRows(false);
+    finishedSignal(finishedOk);
   }
 }
 $("go").onclick = () => generate(false);

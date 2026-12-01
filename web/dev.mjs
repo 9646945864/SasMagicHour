@@ -57,7 +57,8 @@ async function mock(req, res, url) {
       : id.startsWith("mockvoice") ? voice : id.startsWith("mockmusic") ? music : other;
     const file = pick("presenter.jpg", "talk.mp4", "voice.mp3", "music.mp3", "clip.mp4");
     const credits = pick(50, 300, 10, 20, 120);
-    return send(n < 2 ? { id, status: "rendering", credits_charged: credits, downloads: [] }
+    const pollsNeeded = pick(2, 6, 2, 3, 2);   // the talking presenter is the slow one, like the real API
+    return send(n < pollsNeeded ? { id, status: "rendering", credits_charged: credits, downloads: [] }
       : { id, status: "complete", credits_charged: credits, downloads: [{ url: `http://localhost:${PORT}/mock/${file}` }] });
   }
   const files = { "/mock/clip.mp4": [getMockClip, "video/mp4"], "/mock/talk.mp4": [getMockTalk, "video/mp4"],
