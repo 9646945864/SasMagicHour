@@ -17,6 +17,7 @@ for (const name of ["upload", "create", "status", "video", "suggest", "voices"])
 
 // ---- mock Magic Hour (only with MH_MOCK=1). Needs ffmpeg (set FFMPEG=path if it isn't on PATH).
 const mockPolls = new Map();
+let mockUploads = 0;
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const TMP = (await import("node:os")).tmpdir();
 const mockFiles = {};
@@ -36,7 +37,10 @@ const getMockImg = () => mockFile("presenter.jpg", ["-f", "lavfi", "-i", "color=
 async function mock(req, res, url) {
   const send = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
   if (url.pathname === "/mock/v1/files/upload-urls")
-    return send({ items: [{ upload_url: `http://localhost:${PORT}/mock/put/x.jpg`, expires_at: "", file_path: "api-assets/mock/x.jpg" }] });
+  {
+    const f = "photo" + (++mockUploads) + ".jpg";   // unique per upload, so tests can tell photos apart
+    return send({ items: [{ upload_url: `http://localhost:${PORT}/mock/put/${f}`, expires_at: "", file_path: "api-assets/mock/" + f }] });
+  }
   if (url.pathname.startsWith("/mock/put/")) { req.resume(); return req.on("end", () => send({})); }
   const newId = (p) => p + Math.random().toString(36).slice(2, 10);
   if (url.pathname === "/mock/v1/image-to-video") return send({ id: newId("mock"), credits_charged: 120 });

@@ -10,6 +10,8 @@ Drop one photo, describe what you sell, paste **your own** [Magic Hour API](http
 
 **🔊 Sound:** an optional AI voiceover (Magic Hour AI Voice Generator; only its regular voices, since celebrity voices in an ad would be impersonation), background music (Magic Hour AI Music Generator, about 1 credit per second, or your own track), volume sliders for voiceover, presenter and music, and music that automatically dips while someone talks. The voiceover is written **one line per scene**: each line is recorded separately and starts with its own scene, the captions show the same words as they're spoken, and the last line plays on the end card. It starts after a talking presenter, and a line that runs long pushes the next one back instead of overlapping.
 
+**Up to 4 photos:** add more angles (side, back, close-up, in use). By default scene 1 uses photo 1, scene 2 uses photo 2 and so on, and you can pick the photo for each scene. Each photo is uploaded once, and the talking presenter's AI image sees up to 3 of them. More real angles means the AI has to invent less.
+
 **Keep it accurate (on by default):** each scene clip starts *and ends* on your photo (Magic Hour's `end_image_file_path`, on models that support it), so the AI can't wander off and invent parts it can't see, like the back of a chair.
 
 Two editing styles, both done in the browser at no extra cost:

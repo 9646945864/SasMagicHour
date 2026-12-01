@@ -83,6 +83,17 @@
   .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
   .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
   footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .thumbs:empty{display:none}
+  .tb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0f0f13}
+  .tb img{width:100%;height:100%;object-fit:cover;display:block}
+  .tb b{position:absolute;left:4px;top:4px;background:var(--accent);color:var(--accent-ink);border-radius:999px;font-size:11px;padding:0 6px;line-height:18px}
+  .tb button{position:absolute;right:3px;top:3px;width:22px;height:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:13px;line-height:22px}
+  .tb.add{display:grid;place-items:center;color:var(--muted);font-size:26px;cursor:pointer;border-style:dashed}
+  .tb.add:hover{border-color:var(--accent);color:var(--accent)}
+  .scene-photos{display:grid;gap:6px;margin-top:10px}
+  .scene-photos label{display:grid;grid-template-columns:1fr 130px;align-items:center;gap:10px;margin:0;color:var(--text);font-size:13px}
+  .scene-photos select{padding:7px 9px}
   .mixer{display:grid;gap:6px;margin-top:12px}
   .mixer label{display:grid;grid-template-columns:90px 1fr 48px;align-items:center;gap:10px;margin:0;color:var(--text)}
   .mixer input{padding:0;accent-color:var(--accent)}
@@ -116,7 +127,9 @@
         <img id="thumb" alt="Preview">
         <div><b id="dropTitle">Drop a photo here</b> or click to choose<div class="hint" id="dropHint">Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.</div></div>
       </div>
-      <input type="file" id="file" accept="image/*" hidden>
+      <div class="thumbs" id="thumbs" aria-label="Your photos"></div>
+      <div class="hint" id="photosHint">Up to 4 photos. More angles (side, back, close-up, in use) give each scene something real to show, so the AI invents less.</div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
     </div>
 
     <div class="card">
@@ -185,6 +198,7 @@
       <div class="part">
         <div class="part-h"><b>Scenes</b><span>Magic Hour camera moves, pick 1 to 4 (each = 1 clip)</span></div>
         <div class="chips" id="scenes"></div>
+        <div class="scene-photos" id="scenePhotos"></div>
         <label for="action" style="margin-top:10px">Custom movement (optional)</label>
         <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
         <label class="check"><input type="checkbox" id="singles" checked> Also make a short ad from each scene <span class="hint">(free: no extra credits, adds ~8 s of editing per scene)</span></label>
@@ -396,11 +410,69 @@ drop.onclick = () => $("file").click();
 drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
-drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) loadPhoto(e.dataTransfer.files[0]); };
-$("file").onchange = (e) => e.target.files[0] && loadPhoto(e.target.files[0]);
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addPhotos(e.dataTransfer.files); };
+$("file").onchange = (e) => { addPhotos(e.target.files); e.target.value = ""; };   // reset so the same file can be re-added
+
+// ---- several photos: photo 1 is the main one (preview, AI fill); each scene can use a different one
+const MAX_PHOTOS = 4;
+let photos = [];          // [{ blob, url, img }]
+let scenePhoto = {};      // scene key -> photo index the seller picked (otherwise scene i uses photo i)
+async function addPhotos(files) {
+  const list = [...(files || [])];
+  if (!list.length) return;
+  const room = MAX_PHOTOS - photos.length;
+  if (room <= 0) return setStatus(`Up to ${MAX_PHOTOS} photos. Remove one first.`, true);
+  for (const f of list.slice(0, room)) await loadPhoto(f);
+  if (list.length > room) setStatus(`Only the first ${room} were added (up to ${MAX_PHOTOS} photos).`, true);
+}
+function photosChanged(mainChanged) {
+  photo = photos[0] || null;
+  for (const k of Object.keys(scenePhoto)) if (scenePhoto[k] >= photos.length) delete scenePhoto[k];
+  if (mainChanged) { ai = null; aiTried = null; fillTurn = 0; }   // AI suggestions were for the old main photo
+  $("thumb").src = photo ? photo.url : ""; drop.classList.toggle("has", !!photo);
+  renderThumbs(); renderScenePhotos(); preview("problem");
+}
+function renderThumbs() {
+  const box = $("thumbs"); box.innerHTML = "";
+  if (!photos.length) return;
+  photos.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "tb";
+    d.innerHTML = `<img alt="Photo ${i + 1}"><b>${i ? i + 1 : "1 · main"}</b><button type="button" aria-label="Remove photo ${i + 1}">✕</button>`;
+    d.querySelector("img").src = p.url;
+    d.querySelector("button").onclick = () => { photos.splice(i, 1); photosChanged(i === 0); };
+    box.appendChild(d);
+  });
+  if (photos.length < MAX_PHOTOS) {
+    const add = document.createElement("button");
+    add.type = "button"; add.className = "tb add"; add.textContent = "+"; add.title = "Add another photo (side, back, close-up…)";
+    add.setAttribute("aria-label", "Add another photo");
+    add.onclick = () => $("file").click();
+    box.appendChild(add);
+  }
+}
+// which photo scene number i (key = its motion) uses
+function photoFor(i, key) {
+  const n = Math.max(1, photos.length), pick = scenePhoto[key];
+  return pick !== undefined && pick < photos.length ? pick : i % n;
+}
+function renderScenePhotos() {
+  const box = $("scenePhotos"); box.innerHTML = "";
+  if (photos.length < 2) return;
+  chosenScenes.forEach((k, i) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<span></span><select></select>`;
+    l.firstElementChild.textContent = `Scene ${i + 1} · ${MOTIONS[k].label} uses`;
+    const s = l.querySelector("select");
+    photos.forEach((_, j) => s.add(new Option(`Photo ${j + 1}`, j)));
+    s.value = photoFor(i, k);
+    s.onchange = () => { scenePhoto[k] = Number(s.value); };
+    box.appendChild(l);
+  });
+}
 
 async function loadPhoto(file) {
   if (file.type && !file.type.startsWith("image/")) return setStatus("That file isn't a picture. Please choose a photo.", true);
+  if (photos.length >= MAX_PHOTOS) return setStatus(`Up to ${MAX_PHOTOS} photos. Remove one first.`, true);
   let img;
   try { img = await loadImage(URL.createObjectURL(file)); }
   catch {
@@ -417,11 +489,9 @@ async function loadPhoto(file) {
   g.drawImage(img, 0, 0, c.width, c.height);
   const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
   const url = URL.createObjectURL(blob);
-  photo = { blob, url, img: await loadImage(url) };
-  ai = null; fillTurn = 0;   // new photo -> fresh AI suggestions on the next fill
-  $("thumb").src = url; drop.classList.add("has");
+  photos.push({ blob, url, img: await loadImage(url) });
   setStatus("");
-  preview("problem");
+  photosChanged(photos.length === 1);
 }
 // any photo -> JPEG blob, max 1536 px (keeps uploads small)
 async function shrinkToJpeg(file) {
@@ -594,6 +664,7 @@ function renderScenes() {
     };
     box.appendChild(b);
   }
+  renderScenePhotos();
 }
 
 function renderStyles() {
@@ -990,7 +1061,7 @@ async function generate(demo) {
   try {
     if (demo) {
       setStatus("Free demo: faking the motion with a zoom. No credits used.");
-      scenes = angles.map(() => ({ type: "image", img: photo.img, dur: SECONDS }));
+      scenes = angles.map((a, i) => ({ type: "image", img: photos[photoFor(i, a.key)].img, dur: SECONDS }));
       names = angles.map((a) => a.label);
       if (ugcOn) {   // silent placeholder where the talking presenter will go
         scenes.unshift({ type: "image", img: photo.img, dur: ugcSeconds(), talking: true });
@@ -1000,10 +1071,13 @@ async function generate(demo) {
       if (musicSrc === "ai") notes.push("AI music needs your API key");
     } else {
       const key = val("key");
-      setStatus("Uploading your photo to Magic Hour…"); setBar(0.05);
-      const { file_path } = await api("/api/upload", key, {
-        method: "POST", body: JSON.stringify({ image: await blobToBase64(photo.blob), ext: "jpg" }),
-      });
+      setStatus(photos.length > 1 ? `Uploading your ${photos.length} photos to Magic Hour…` : "Uploading your photo to Magic Hour…");
+      setBar(0.05);
+      // upload each photo once, all at the same time
+      const filePaths = await Promise.all(photos.map(async (p) => (await api("/api/upload", key, {
+        method: "POST", body: JSON.stringify({ image: await blobToBase64(p.blob), ext: "jpg" }),
+      })).file_path));
+      const file_path = filePaths[0];
 
       setStatus("Starting Magic Hour jobs…"); setBar(0.1);
       const jobs = [];   // kind: "scene" | "edit" (presenter photo) | "ugc" (talking clip)
@@ -1028,14 +1102,16 @@ async function generate(demo) {
             body: JSON.stringify({ image: await blobToBase64(ugcPhoto.blob), ext: "jpg" }) });
           await start("ugc", "Talking presenter", ugcBody({ file_path: up.file_path }));
         } else {
-          await start("edit", "Presenter photo (AI image edit)", { type: "edit", file_path, prompt: presenterPrompt(),
+          // more angles of the product help the image editor get it right
+          await start("edit", "Presenter photo (AI image edit)", { type: "edit", file_paths: filePaths.slice(0, 3), prompt: presenterPrompt(),
             name: `photo-to-ads ${val("product")} presenter photo` });
         }
       }
-      for (const a of angles) {
+      for (const [i, a] of angles.entries()) {
         let prompt = a.prompt + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
-        await start("scene", `Scene · ${a.label}`, { file_path, prompt, seconds: SECONDS, model: $("model").value,
+        const p = photoFor(i, a.key);
+        await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,
           resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
       }
       if (voOn) {   // one short recording per line, so each can be placed with its own scene
@@ -1536,7 +1612,7 @@ function showResults(ad, scenes, credits, secs, demo, singles = []) {
   const nAds = (ad ? 1 : 0) + singles.length;
   st.innerHTML = demo
     ? `<b>Demo</b>: ${nAds} ad${nAds === 1 ? "" : "s"} from ${scenes.length} scenes, 0 credits. Real runs use Magic Hour for the motion.`
-    : `<b>1 photo → ${nAds} ad${nAds === 1 ? "" : "s"}</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
+    : `<b>${photos.length} photo${photos.length === 1 ? "" : "s"} → ${nAds} ad${nAds === 1 ? "" : "s"}</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
   if (ad && ad.ext === "webm") d.insertAdjacentHTML("beforeend",
     `<div class="hint">Your browser saved a WEBM file. TikTok and Instagram accept it, or convert it to MP4 if needed.</div>`);
 }

@@ -41,13 +41,15 @@ export default route({
     const resolution = RESOLUTIONS.has(b.resolution) ? b.resolution : "480p";
 
     if (b.type === "edit") {
-      if (!b.file_path) throw new HttpError(400, "Missing uploaded photo.");
+      // one or more product photos (the editor accepts up to 10); more angles = a more accurate product
+      const paths = (Array.isArray(b.file_paths) ? b.file_paths : [b.file_path]).filter((p) => typeof p === "string" && p).slice(0, 4);
+      if (!paths.length) throw new HttpError(400, "Missing uploaded photo.");
       const job = await mh(key, "/v1/ai-image-editor", {
         method: "POST",
         body: {
           name, image_count: 1, aspect_ratio: "9:16", resolution: "1k",
           style: { prompt: clip(b.prompt, 3000) },
-          assets: { image_file_paths: [b.file_path] },
+          assets: { image_file_paths: paths },
         },
       });
       return { id: job.id, credits_charged: job.credits_charged };
