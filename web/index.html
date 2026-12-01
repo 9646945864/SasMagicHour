@@ -1265,10 +1265,30 @@ function drawEndCard(alpha, product, cta, offer, age = null) {
   ctx.restore();
 }
 
+// tiny canvas: drawing a frame into it and stretching it back up gives a cheap soft blur (fast on phones)
+const blurCanvas = document.createElement("canvas"); blurCanvas.width = 36; blurCanvas.height = 64;
+const blurCtx = blurCanvas.getContext("2d");
+
 // ox/oy shift the framing (fraction of the frame) when zoomed in
 function drawCover(src, alpha, zoom = 1, ox = 0, oy = 0) {
   const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
   if (!w || !h) return;
+  if (w / h > 0.75) {
+    // Wide photo/clip (e.g. a printer shot in landscape): filling the tall frame would cut off its sides.
+    // Show the whole thing fitted to the width, over a blurred, darkened copy of itself.
+    ctx.globalAlpha = alpha;
+    const kb = Math.max(blurCanvas.width / w, blurCanvas.height / h);
+    blurCtx.drawImage(src, (blurCanvas.width - w * kb) / 2, (blurCanvas.height - h * kb) / 2, w * kb, h * kb);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(blurCanvas, -CW * 0.05, -CH * 0.05, CW * 1.1, CH * 1.1);
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, CW, CH);
+    // gentler zoom here, and a little margin, so zoom punches never push the product's edges out
+    const z = 1 + (zoom - 1) * 0.5, k = (CW * 0.94 / w) * z, dw = w * k, dh = h * k;
+    const x = (CW - dw) / 2 + ox * CW * 0.5, y = CH * 0.56 - dh / 2 + oy * CH * 0.5;   // a bit low: captions sit on top
+    ctx.drawImage(src, x, y, dw, dh);
+    ctx.globalAlpha = 1;
+    return;
+  }
   const k = Math.max(CW / w, CH / h) * zoom, dw = w * k, dh = h * k;
   const mx = (dw - CW) / 2, my = (dh - CH) / 2;   // keep the shift inside the picture
   const x = (CW - dw) / 2 + Math.max(-mx, Math.min(mx, ox * CW)), y = (CH - dh) / 2 + Math.max(-my, Math.min(my, oy * CH));
