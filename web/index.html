@@ -240,7 +240,7 @@
           </div>
           <label for="voText">What the voice says: <b>one line per scene</b> <span class="hint" id="voLen"></span></label>
           <textarea id="voText" rows="4" maxlength="600" placeholder="Back sore after gaming?&#10;This chair is built for long sessions.&#10;Shop now."></textarea>
-          <div class="hint">Line 1 plays with scene 1, line 2 with scene 2, and so on; the <b>last line</b> plays on the end card. The captions show the same words. If there's a talking presenter, the voice starts after they finish. Short lines (under ~10 words) fit a scene best.</div>
+          <div class="hint">Line 1 plays with scene 1, line 2 with scene 2, and so on; the <b>last line</b> plays on the end card. The captions show the same words. If there's a talking presenter, the voice starts after they finish. Short lines (under ~10 words) fit a scene best. Long web links are shown, not read aloud.</div>
         </div>
 
         <label for="musicSrc" style="margin-top:14px"><b>Background music</b></label>
@@ -836,9 +836,12 @@ function defaultVoText() {
   const pool = [...($("ugcOn").checked ? [] : [val("problem")]), val("benefit"), val("proof"), ...options().benefit]
     .filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || "."));
   const body = pool.filter((t, i) => pool.indexOf(t) === i).slice(0, Math.max(1, chosenScenes.length));
-  const site = val("site").replace(/^https?:\/\//i, "").replace(/\/$/, "");
-  return [...body, (val("cta") || "Shop now") + (site ? ` at ${site}.` : ".")].join("\n");
+  return [...body, (val("cta") || "Shop now") + "."].join("\n");   // the website is shown on the end card, not read aloud
 }
+// A voice spelling out "www.amazon.com/Canon-..." takes ~8 s and holds the end card open, so long links aren't
+// spoken. A short name like "permivo.app" still is.
+const spoken = (t) => plainText(t).replace(/\s*(?:\b(?:at|on|from|visit)\s+)?(?:(?:https?:\/\/|www\.)\S+|[\w-]+(?:\.[\w-]+)+\/\S+)/gi, "").trim()
+  || (val("cta") || "Shop now");
 const voLines = () => val("voText").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 6);
 const voSeconds = () => voLines().join(" ").split(/\s+/).filter(Boolean).length / 2.6;
 function updateSound() {
@@ -1117,7 +1120,7 @@ async function generate(demo) {
       if (voOn) {   // one short recording per line, so each can be placed with its own scene
         sound.voiceLines = voLines().map((text) => ({ text, buf: null }));
         for (const [i, text] of voLines().entries()) {
-          const j = await start("voice", `Voiceover line ${i + 1}`, { type: "voice", text: plainText(text), voice: $("voVoice").value,
+          const j = await start("voice", `Voiceover line ${i + 1}`, { type: "voice", text: spoken(text), voice: $("voVoice").value,
             name: `photo-to-ads ${val("product")} voiceover ${i + 1}` });
           if (j) j.line = i;
         }
@@ -1266,13 +1269,17 @@ function richLines(text, maxW, px) {
   return lines;
 }
 
+const CAP_TOP = 330, CAP_TALK = 1190;   // caption height on the 1920 frame: normal, and at chest level under a presenter's face
 // scale > 1 makes the caption "pop" (grown around its own middle)
-function drawCaption(text, alpha, dy, scale = 1, px = 92) {
-  const y0 = 330 * S + dy;
+function drawCaption(text, alpha, dy, scale = 1, px = 92, top = CAP_TOP) {
+  const y0 = top * S + dy;
   const lines = richLines(text, CW * 0.86, px);
   ctx.save(); ctx.globalAlpha = alpha; ctx.font = FONT(px); ctx.textBaseline = "top";
   ctx.lineJoin = "round"; ctx.lineWidth = Math.max(10, px / 6) * S; ctx.strokeStyle = "#000";
   const sp = ctx.measureText(" ").width, lh = px * 1.18 * S;
+  // never let a pop (or one very long word) run off the sides
+  const widest = Math.max(1, ...lines.map((l) => l.reduce((s, w) => s + ctx.measureText(w.w).width, 0) + sp * (l.length - 1)));
+  scale = Math.min(scale, (CW * 0.94) / widest);
   if (scale !== 1) {
     const mid = y0 + (lines.length * lh) / 2;
     ctx.translate(CW / 2, mid); ctx.scale(scale, scale); ctx.translate(-CW / 2, -mid);
@@ -1341,9 +1348,20 @@ function drawEndCard(alpha, product, cta, offer, age = null) {
   ctx.restore();
 }
 
-// tiny canvas: drawing a frame into it and stretching it back up gives a cheap soft blur (fast on phones)
-const blurCanvas = document.createElement("canvas"); blurCanvas.width = 36; blurCanvas.height = 64;
-const blurCtx = blurCanvas.getContext("2d");
+// Soft blur that's fast on phones: halve the frame step by step, then double it back up. One big jump
+// (the old way) left visible blocks; every small step smooths the picture a little more.
+const blurSteps = [[180, 320], [90, 160], [45, 80], [23, 40], [12, 20]].map(([w, h]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  return { c, g, w, h };
+});
+function blurred(src, w, h) {
+  const a = blurSteps[0], k = Math.max(a.w / w, a.h / h);
+  a.g.drawImage(src, (a.w - w * k) / 2, (a.h - h * k) / 2, w * k, h * k);
+  for (let i = 1; i < blurSteps.length; i++) blurSteps[i].g.drawImage(blurSteps[i - 1].c, 0, 0, blurSteps[i].w, blurSteps[i].h);
+  for (let i = blurSteps.length - 2; i >= 0; i--) blurSteps[i].g.drawImage(blurSteps[i + 1].c, 0, 0, blurSteps[i].w, blurSteps[i].h);
+  return a.c;
+}
 
 // ox/oy shift the framing (fraction of the frame) when zoomed in
 function drawCover(src, alpha, zoom = 1, ox = 0, oy = 0) {
@@ -1353,14 +1371,14 @@ function drawCover(src, alpha, zoom = 1, ox = 0, oy = 0) {
     // Wide photo/clip (e.g. a printer shot in landscape): filling the tall frame would cut off its sides.
     // Show the whole thing fitted to the width, over a blurred, darkened copy of itself.
     ctx.globalAlpha = alpha;
-    const kb = Math.max(blurCanvas.width / w, blurCanvas.height / h);
-    blurCtx.drawImage(src, (blurCanvas.width - w * kb) / 2, (blurCanvas.height - h * kb) / 2, w * kb, h * kb);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(blurCanvas, -CW * 0.05, -CH * 0.05, CW * 1.1, CH * 1.1);
+    ctx.drawImage(blurred(src, w, h), -CW * 0.05, -CH * 0.05, CW * 1.1, CH * 1.1);
     ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, CW, CH);
     // gentler zoom here, and a little margin, so zoom punches never push the product's edges out
     const z = 1 + (zoom - 1) * 0.5, k = (CW * 0.94 / w) * z, dw = w * k, dh = h * k;
-    const x = (CW - dw) / 2 + ox * CW * 0.5, y = CH * 0.56 - dh / 2 + oy * CH * 0.5;   // a bit low: captions sit on top
+    // low enough that captions sit above it, but never off the bottom
+    const y0 = Math.min(Math.max(CH * 0.56 - dh / 2, CH * 0.34), CH * 0.98 - dh);
+    const x = (CW - dw) / 2 + ox * CW * 0.5, y = y0 + oy * CH * 0.5;
     ctx.drawImage(src, x, y, dw, dh);
     ctx.globalAlpha = 1;
     return;
@@ -1431,7 +1449,7 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
     caps = [];
     if (talkFirst) {
       const b = (scenes.length > 1 ? starts[1] : endStart) - 0.05;
-      caps.push({ text: val("ugcScript"), a: 0.1, b, chunks: chunkCaption(val("ugcScript")) });
+      caps.push({ text: val("ugcScript"), a: 0.1, b, chunks: chunkCaption(val("ugcScript")), talk: true });
     }
     const said = voicePlan.filter((v) => !v.cta);
     said.forEach((v, i) => {
@@ -1454,7 +1472,8 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
       : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
     caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => {
       const text = lines[i] || lines.at(-1);
-      return { text, a, b: b - 0.05, chunks: chunkCaption(text) };
+      const talk = !!scenes[0]?.talking && a < starts[0] + durs[0] - 0.2;   // on screen during the presenter's scene
+      return { text, a, b: b - 0.05, chunks: chunkCaption(text), talk };
     });
   }
 
@@ -1545,23 +1564,24 @@ async function renderStory(scenes, onProgress, custom = null, sound = {}) {
       }
       for (const c of caps) {
         if (t < c.a || t > c.b) continue;
+        const top = c.talk ? CAP_TALK : CAP_TOP;   // don't cover the presenter's face
         if (P) {
           // word-by-word: each 1-3 word chunk pops in big, then settles
           // with a voiceover, words pop in at speaking pace (c.sp); the last chunk then stays on screen
           const speak = c.sp ? Math.min(c.b - c.a, c.sp) : c.b - c.a;
           if (c.sp && t > c.a + speak + 0.15) {   // line fully spoken: show it whole until the next one
-            drawCaption(c.text, Math.min(1, (c.b - t) / 0.15), 0, 1, 96);
+            drawCaption(c.text, Math.min(1, (c.b - t) / 0.15), 0, 1, 76, top);
             continue;
           }
           const per = speak / c.chunks.length, n = Math.min(c.chunks.length - 1, Math.floor((t - c.a) / per));
           const age = t - (c.a + n * per);
           const scale = age < 0.14 ? 1.35 - 0.35 * (age / 0.14) : 1;
           const fout = n === c.chunks.length - 1 ? Math.min(1, (c.b - t) / 0.15) : 1;
-          drawCaption(c.chunks[n], fout, 0, scale, 118);
+          drawCaption(c.chunks[n], fout, 0, scale, c.talk ? 78 : 118, top);
         } else {
           const fin = Math.min(1, (t - c.a) / 0.25), fout = Math.min(1, (c.b - t) / 0.25);
           const slide = t - c.a < 0.3 ? 60 * S * (1 - (t - c.a) / 0.3) : 0;
-          drawCaption(c.text, Math.min(fin, fout), slide);
+          drawCaption(c.text, Math.min(fin, fout), slide, 1, c.talk ? 76 : 92, top);
         }
       }
       if (t >= endStart) drawEndCard(Math.min(1, (t - endStart) / (P ? 0.15 : 0.25)), product, cta, offer, t - endStart);
