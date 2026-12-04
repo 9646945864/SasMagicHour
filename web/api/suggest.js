@@ -35,27 +35,31 @@ const SCENES = Object.values(KINDS).flatMap((k) => Object.keys(k.scenes));
 // Kept in memory, so it's per server instance and resets when Vercel recycles the
 // function. Good enough to stop casual overuse; set a spend cap in Google AI Studio too.
 const hits = new Map();   // ip -> { n, reset }
+const TOTAL = () => Number(process.env.SUGGEST_TOTAL || 200);   // everyone together, per server instance per day
+const all = { n: 0, reset: 0 };
 function checkLimit(req) {
   const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "?").split(",")[0].trim();
   const now = Date.now();
+  if (now > all.reset) { all.n = 0; all.reset = now + DAY; }
+  if (all.n >= TOTAL()) throw new HttpError(429, "The AI helper has reached today's limit. Pick from the ideas below instead.");
   let h = hits.get(ip);
   if (!h || now > h.reset) h = { n: 0, reset: now + DAY };
   if (h.n >= LIMIT()) {
     throw new HttpError(429, "You've used today's free AI suggestions. Pick from the ideas below instead.");
   }
-  h.n++;
+  h.n++; all.n++;   // the total is never refunded: failed tries still reach Google
   hits.set(ip, h);
   if (hits.size > 5000) for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
   return { left: LIMIT() - h.n, refund: () => { h.n = Math.max(0, h.n - 1); } };
 }
 
-// Only answer requests coming from this site's own page.
+// Only answer requests coming from this site's own page. Browsers always send Origin on a POST, so a request
+// without it is a script. A script can fake the header, so this stops casual abuse only: the limits above and
+// the spending limit on the Google key are what cap the cost.
 function checkOrigin(req) {
-  const origin = req.headers.origin;
-  if (!origin) return;   // same-origin GETs and curl; POSTs from browsers always send it
-  let host;
-  try { host = new URL(origin).host; } catch { host = ""; }
-  if (host !== req.headers.host) throw new HttpError(403, "Not allowed.");
+  let host = "";
+  try { host = new URL(req.headers.origin || "").host; } catch {}
+  if (!host || host !== req.headers.host) throw new HttpError(403, "Not allowed.");
 }
 
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -205,7 +209,8 @@ export default route({
     const image = typeof body.image === "string" ? body.image : "";
     if (!image) throw new HttpError(400, "Add a product photo first.");
     if (image.length > 5_500_000) throw new HttpError(413, "Photo is too large.");
-    const info = { kind: KINDS[body.kind] ? body.kind : "product",
+    if (!image.startsWith("/9j/")) throw new HttpError(400, "That isn't a JPEG photo.");   // the page always sends JPEG
+    const info = { kind: Object.hasOwn(KINDS, String(body.kind)) ? body.kind : "product",
       product: clip(body.product, 40), feature: clip(body.feature, 50), audience: clip(body.audience, 30) };
 
     const key = process.env.GEMINI_API_KEY;
@@ -226,7 +231,7 @@ export default route({
       benefits: list(raw.benefits, 70),
       cta: clip(raw.cta, 24) || "Shop now",
       script: clip(String(raw.script || "").replace(/\*/g, ""), 300),
-      scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => s in KINDS[info.kind].scenes))].slice(0, 4),
+      scenes: [...new Set((Array.isArray(raw.scenes) ? raw.scenes : []).filter((s) => Object.hasOwn(KINDS[info.kind].scenes, String(s))))].slice(0, 4),
       left,
     };
   },

@@ -29,7 +29,7 @@ Ad styles: **hero** (slow push-in), **benefit** (orbit), **lifestyle** (real-lif
 You need Python 3.9+.
 
 ```bash
-git clone https://github.com/9646945864/SasMagicHour.git
+git clone <this repo's URL>
 cd SasMagicHour
 pip install -r requirements.txt
 ```

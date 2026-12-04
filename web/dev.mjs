@@ -10,6 +10,7 @@ const PORT = Number(process.env.PORT || 3000);
 const MOCK = !!process.env.MH_MOCK;
 if (MOCK) process.env.MH_BASE = `http://localhost:${PORT}/mock`;
 
+const SECURITY_HEADERS = JSON.parse(await readFile(new URL("./vercel.json", import.meta.url), "utf8")).headers[0].headers;
 const routes = {};
 for (const name of ["upload", "create", "status", "video", "suggest", "voices"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
@@ -78,6 +79,7 @@ async function mock(req, res, url) {
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  for (const h of SECURITY_HEADERS) res.setHeader(h.key, h.value);   // same protections as on Vercel, so problems show up here first
   try {
     if (MOCK && url.pathname.startsWith("/mock/")) return mock(req, res, url);
     const mod = routes[url.pathname];

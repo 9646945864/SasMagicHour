@@ -5,7 +5,7 @@
 //   "ugc"             { file_path | image_url, script, seconds, model, resolution }   AI UGC Ad: presenter speaks the script
 //   "voice"           { text, voice }                                            AI Voice Generator: voiceover
 //   "music"           { prompt, seconds }                                        AI Music Generator: instrumental track
-import { route, getKey, mh, readJson, uploadBytes, allowedMediaUrl, HttpError } from "./_mh.js";
+import { route, getKey, mh, readJson, uploadBytes, fetchMedia, HttpError } from "./_mh.js";
 
 const MODELS = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "kling-4.0", "seedance-2.0",
   "seedance-2.0-fast", "wan-3.0", "default"]);
@@ -23,14 +23,10 @@ const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 // download URL, so copy it into Magic Hour storage first.
 async function storedImage(key, b) {
   if (b.file_path) return b.file_path;
-  let u;
-  try { u = new URL(b.image_url || ""); } catch { throw new HttpError(400, "Missing presenter image."); }
-  if (!allowedMediaUrl(u)) throw new HttpError(403, "Only Magic Hour image URLs are allowed.");
-  const r = await fetch(u);
-  if (!r.ok) throw new HttpError(502, `Couldn't fetch the presenter image (${r.status}).`);
-  const type = r.headers.get("content-type") || "";
-  const ext = /png/.test(type) ? "png" : /webp/.test(type) ? "webp" : "jpg";
-  return uploadBytes(key, Buffer.from(await r.arrayBuffer()), ext);
+  if (!b.image_url) throw new HttpError(400, "Missing presenter image.");
+  const { type, bytes } = await fetchMedia(b.image_url);
+  if (!type.startsWith("image/")) throw new HttpError(415, "The presenter image isn't a picture.");
+  return uploadBytes(key, bytes, type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg");
 }
 
 export default route({

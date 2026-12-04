@@ -49,6 +49,27 @@ export function allowedMediaUrl(u) {
     (u.hostname === "magichour.ai" || u.hostname.endsWith(".magichour.ai"));
 }
 
+// Fetch a picture, video or sound from Magic Hour. Every redirect is checked too, and anything that isn't
+// media (a web page, a script, an SVG) is refused, so this site can't be used to show someone else's page.
+const MEDIA = /^(video\/[\w.+-]+|audio\/[\w.+-]+|image\/(jpeg|png|webp))$/;
+const BY_EXT = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+export async function fetchMedia(url) {
+  let u;
+  try { u = new URL(url); } catch { throw new HttpError(400, "Bad url."); }
+  for (let hop = 0; hop < 4; hop++) {
+    if (!allowedMediaUrl(u)) throw new HttpError(403, "Only Magic Hour files are allowed.");
+    const r = await fetch(u, { redirect: "manual" });
+    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { u = new URL(r.headers.get("location"), u); continue; }
+    if (!r.ok) throw new HttpError(502, `Couldn't fetch the file (${r.status}).`);
+    let type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!type || /octet-stream$/.test(type)) type = BY_EXT[u.pathname.split(".").pop().toLowerCase()] || "";   // storage often sends no real type
+    if (!MEDIA.test(type)) throw new HttpError(415, "That isn't a video, sound or picture.");
+    return { type, bytes: Buffer.from(await r.arrayBuffer()) };
+  }
+  throw new HttpError(502, "Too many redirects.");
+}
+
 // Upload bytes to Magic Hour storage and return the file_path that other endpoints accept.
 export async function uploadBytes(key, bytes, ext) {
   const { items } = await mh(key, "/v1/files/upload-urls", {

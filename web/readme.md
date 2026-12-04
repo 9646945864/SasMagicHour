@@ -67,6 +67,7 @@ The **Fill everything for me** button can look at the visitor's photo with Googl
 | `GEMINI_API_KEY` | none | turns AI form filling on |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | any Gemini model that reads images |
 | `SUGGEST_LIMIT` | `5` | AI fills per visitor per day |
+| `SUGGEST_TOTAL` | `200` | AI fills per day for everyone together, per server instance |
 
 Without a key, the button still works with the built-in ideas.
 
