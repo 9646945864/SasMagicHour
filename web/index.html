@@ -119,9 +119,9 @@
     <div class="card">
       <h2><span class="num">1</span> What are you advertising?</h2>
       <div class="kinds" id="kinds" role="radiogroup" aria-label="What are you advertising?">
-        <button type="button" class="kind on" data-kind="product" role="radio" aria-checked="true">📦 A product<small>photo of the item</small></button>
-        <button type="button" class="kind" data-kind="service" role="radio" aria-checked="false">🛠️ A service<small>photo of your work</small></button>
-        <button type="button" class="kind" data-kind="website" role="radio" aria-checked="false">💻 Website / app<small>a screenshot</small></button>
+        <button type="button" class="kind on" data-kind="product" role="radio" aria-checked="true">A product<small>photo of the item</small></button>
+        <button type="button" class="kind" data-kind="service" role="radio" aria-checked="false">A service<small>photo of your work</small></button>
+        <button type="button" class="kind" data-kind="website" role="radio" aria-checked="false">Website / app<small>a screenshot</small></button>
       </div>
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload photo or screenshot">
         <img id="thumb" alt="Preview">
@@ -156,7 +156,7 @@
         <div><label for="audience"><b>Who is it for?</b></label><input id="audience" placeholder="busy students" maxlength="30"></div>
       </div>
       <div class="hint">These two make your captions specific to <i>your</i> product instead of generic.</div>
-      <button type="button" class="fill" id="fill">✨ Fill everything for me</button>
+      <button type="button" class="fill" id="fill">Fill everything for me</button>
       <div class="hint center" id="fillhint">With a photo, AI looks at it and writes your name, hook, benefit, and scenes. Click again for a different combo. Proof and offer stay yours to fill in.</div>
     </div>
 
@@ -206,12 +206,12 @@
       </div>
 
       <div class="part">
-        <div class="part-h"><b>🎤 Talking presenter</b><span>Magic Hour AI UGC: a person says your hook out loud, then the ad cuts to your scenes</span></div>
+        <div class="part-h"><b>Talking presenter</b><span>Magic Hour AI UGC: a person says your hook out loud, then the ad cuts to your scenes</span></div>
         <label class="check"><input type="checkbox" id="ugcOn"> Open the ad with a talking presenter <span class="hint">(uses extra credits)</span></label>
         <div id="ugcBox" style="display:none">
           <div class="chips" id="ugcSrc" role="radiogroup" aria-label="Presenter photo">
-            <button type="button" class="chip on" data-src="ai" role="radio" aria-checked="true">✨ AI creates a person with your product</button>
-            <button type="button" class="chip" data-src="upload" role="radio" aria-checked="false">📷 Use my own photo of a person</button>
+            <button type="button" class="chip on" data-src="ai" role="radio" aria-checked="true">AI creates a person with your product</button>
+            <button type="button" class="chip" data-src="upload" role="radio" aria-checked="false">Use my own photo of a person</button>
           </div>
           <div id="ugcUploadRow" style="display:none;margin-top:10px">
             <input type="file" id="ugcFile" accept="image/*">
@@ -229,14 +229,14 @@
       </div>
 
       <div class="part">
-        <div class="part-h"><b>🔊 Sound</b><span>ads with sound do better; voiceover and AI music use a few extra credits</span></div>
+        <div class="part-h"><b>Sound</b><span>ads with sound do better; voiceover and AI music use a few extra credits</span></div>
 
         <label class="check"><input type="checkbox" id="voOn"> Add an AI voiceover <span class="hint">(Magic Hour AI Voice)</span></label>
         <div id="voBox" style="display:none">
           <div class="keyrow" style="margin-top:8px">
             <select id="voVoice" aria-label="Voice"><option value="">Paste your API key in step 4, then load voices</option></select>
             <button type="button" class="ghost small" id="voLoad">Load voices</button>
-            <button type="button" class="ghost small" id="voPlay" title="Hear a sample of this voice">▶ Sample</button>
+            <button type="button" class="ghost small" id="voPlay" title="Hear a sample of this voice">Sample</button>
           </div>
           <label for="voText">What the voice says: <b>one line per scene</b> <span class="hint" id="voLen"></span></label>
           <textarea id="voText" rows="4" maxlength="600" placeholder="Back sore after gaming?&#10;This chair is built for long sessions.&#10;Shop now."></textarea>
@@ -247,7 +247,7 @@
         <div class="row">
           <select id="musicSrc">
             <option value="none">No music</option>
-            <option value="ai">✨ AI music from Magic Hour (about 1 credit/second)</option>
+            <option value="ai">AI music from Magic Hour (about 1 credit/second)</option>
             <option value="file">Upload my own track</option>
           </select>
           <select id="musicMood" aria-label="Music mood">
@@ -387,8 +387,8 @@ function val(id) { return $(id).value.trim(); }
 let chosenScenes = ["spin", "lifestyle", "reveal"];
 let ACCENT = COLORS.Yellow;
 const STYLES = {
-  punchy: "⚡ Punchy: word-by-word captions, quick cuts, zoom punches",
-  smooth: "🌊 Smooth: calm crossfades, full-sentence captions",
+  punchy: "Punchy: word-by-word captions, quick cuts, zoom punches",
+  smooth: "Smooth: calm crossfades, full-sentence captions",
 };
 let STYLE = "punchy";
 function updateEstimate() {
@@ -437,7 +437,7 @@ function renderThumbs() {
   if (!photos.length) return;
   photos.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "tb";
-    d.innerHTML = `<img alt="Photo ${i + 1}"><b>${i ? i + 1 : "1 · main"}</b><button type="button" aria-label="Remove photo ${i + 1}">✕</button>`;
+    d.innerHTML = `<img alt="Photo ${i + 1}"><b>${i ? i + 1 : "1 · main"}</b><button type="button" aria-label="Remove photo ${i + 1}">×</button>`;
     d.querySelector("img").src = p.url;
     d.querySelector("button").onclick = () => { photos.splice(i, 1); photosChanged(i === 0); };
     box.appendChild(d);
@@ -696,7 +696,7 @@ let aiTried = null;     // photo url we last asked about, so a failure isn't ret
 async function askAI() {
   aiTried = photo.url;
   const btn = $("fill"), label = btn.textContent;
-  btn.disabled = true; btn.textContent = "✨ Looking at your photo…";
+  btn.disabled = true; btn.textContent = "Looking at your photo…";
   try {
     const s = await api("/api/suggest", "", { method: "POST", body: JSON.stringify({
       image: await blobToBase64(photo.blob), kind: KIND, product: val("product"), feature: val("feature"), audience: val("audience") }) });
@@ -1005,7 +1005,7 @@ document.addEventListener("visibilitychange", () => { if (busy && document.visib
 
 const BASE_TITLE = document.title;
 function finishedSignal(ok) {
-  document.title = (ok ? "✅ Ads ready · " : "⚠️ Check your ads · ") + BASE_TITLE;
+  document.title = (ok ? "Ads ready · " : "Check your ads · ") + BASE_TITLE;
   try { navigator.vibrate?.(ok ? [120, 80, 120] : 300); } catch {}
   const reset = () => { document.title = BASE_TITLE; window.removeEventListener("focus", reset); document.removeEventListener("pointerdown", reset); };
   window.addEventListener("focus", reset); document.addEventListener("pointerdown", reset);
@@ -1045,7 +1045,7 @@ async function generate(demo) {
   if (problem) return setStatus(problem, true);
   busy = true; $("go").disabled = $("demo").disabled = true;
   keepAwake(true); tickRows(true);
-  document.title = "⏳ Making your ads… · " + BASE_TITLE;
+  document.title = "Making your ads… · " + BASE_TITLE;
   let finishedOk = false;
   $("key").type = "password"; $("showkey").textContent = "Show";   // keep the key hidden while working
   $("jobs").innerHTML = ""; $("downloads").style.display = "none"; $("downloads").innerHTML = "";

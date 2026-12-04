@@ -6,17 +6,17 @@ Drop one photo, describe what you sell, paste **your own** [Magic Hour API](http
 - **One short ad per scene** (on by default): that scene's clip with its own hook, benefit, and the end card. These cost no extra credits, so 3 scenes give you 4 ads.
 - Each raw clip
 
-**🎤 Talking presenter (optional, extra credits):** the ad can open with a person saying your hook out loud, made with Magic Hour's [AI UGC Ad Generator](https://docs.magichour.ai/api-reference/video-projects/ai-ugc-ad-generator). Either Magic Hour's AI Image Editor creates a person with your product from your photo, or you upload your own photo of a person. Gemini (if set up) drafts the script. The presenter is kept at normal speed, their voice is recorded into the ad, and their words become the captions. Don't have an AI presenter claim personal experience ("I've used this for a year"): that's a fake testimonial.
+**Talking presenter (optional, extra credits):** the ad can open with a person saying your hook out loud, made with Magic Hour's [AI UGC Ad Generator](https://docs.magichour.ai/api-reference/video-projects/ai-ugc-ad-generator). Either Magic Hour's AI Image Editor creates a person with your product from your photo, or you upload your own photo of a person. Gemini (if set up) drafts the script. The presenter is kept at normal speed, their voice is recorded into the ad, and their words become the captions. Don't have an AI presenter claim personal experience ("I've used this for a year"): that's a fake testimonial.
 
-**🔊 Sound:** an optional AI voiceover (Magic Hour AI Voice Generator; only its regular voices, since celebrity voices in an ad would be impersonation), background music (Magic Hour AI Music Generator, about 1 credit per second, or your own track), volume sliders for voiceover, presenter and music, and music that automatically dips while someone talks. The voiceover is written **one line per scene**: each line is recorded separately and starts with its own scene, the captions show the same words as they're spoken, and the last line plays on the end card. It starts after a talking presenter, and a line that runs long pushes the next one back instead of overlapping.
+**Sound:** an optional AI voiceover (Magic Hour AI Voice Generator; only its regular voices, since celebrity voices in an ad would be impersonation), background music (Magic Hour AI Music Generator, about 1 credit per second, or your own track), volume sliders for voiceover, presenter and music, and music that automatically dips while someone talks. The voiceover is written **one line per scene**: each line is recorded separately and starts with its own scene, the captions show the same words as they're spoken, and the last line plays on the end card. It starts after a talking presenter, and a line that runs long pushes the next one back instead of overlapping.
 
 **Up to 4 photos:** add more angles (side, back, close-up, in use). By default scene 1 uses photo 1, scene 2 uses photo 2 and so on, and you can pick the photo for each scene. Each photo is uploaded once, and the talking presenter's AI image sees up to 3 of them. More real angles means the AI has to invent less.
 
 **Keep it accurate (on by default):** each scene clip starts *and ends* on your photo (Magic Hour's `end_image_file_path`, on models that support it), so the AI can't wander off and invent parts it can't see, like the back of a chair.
 
 Two editing styles, both done in the browser at no extra cost:
-- **⚡ Punchy** (default): captions pop in 1 to 3 words at a time, clips play 1.25× faster, jump-cut zoom punches every ~1.3 s, hard cuts with a zoom and flash, and an end card that bounces in with a pulsing button
-- **🌊 Smooth**: calm crossfades and full-sentence captions
+- **Punchy** (default): captions pop in 1 to 3 words at a time, clips play 1.25× faster, jump-cut zoom punches every ~1.3 s, hard cuts with a zoom and flash, and an end card that bounces in with a pulsing button
+- **Smooth**: calm crossfades and full-sentence captions
 
 Works for three kinds of business, each with its own camera moves, wording, and buttons:
 
@@ -56,7 +56,7 @@ This folder is the whole app (no build step, no dependencies).
 
 ### AI form filling (optional)
 
-The **✨ Fill everything for me** button can look at the visitor's photo with Google Gemini and write the product name, hooks, benefits, button, and scenes. It never writes proof lines or offers, because those have to be true. This uses **your** Gemini key, so visitors don't need one.
+The **Fill everything for me** button can look at the visitor's photo with Google Gemini and write the product name, hooks, benefits, button, and scenes. It never writes proof lines or offers, because those have to be true. This uses **your** Gemini key, so visitors don't need one.
 
 1. Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 2. In Vercel → your project → **Settings → Environment Variables**, add `GEMINI_API_KEY` with your key, then redeploy.
