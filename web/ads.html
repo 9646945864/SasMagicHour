@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo to Ads</title>
+<meta name="claude:search" content="Photo to Ads turns one to four product photos into vertical video ads for TikTok, Reels and Shorts using the Magic Hour API, with AI camera moves, word-by-word captions, an end card, and an optional talking presenter, voiceover and music. It is a dark form with a phone-shaped live preview, like a mobile video ad maker.">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ffd60a%22/><path d=%22M38 28l36 22-36 22z%22 fill=%22%23141414%22/></svg>">
+<meta name="description" content="Drop one product photo, get scroll-stopping vertical video ads. Powered by the Magic Hour API.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Sora:wght@600;700;800&display=swap">
+<style>
+  :root{
+    --head:"Sora","Trebuchet MS",sans-serif; --body:"Lato","Segoe UI",sans-serif;   /* headings / everything else */
+    --bg:#0d0d10; --panel:#16161b; --line:#2a2a33; --text:#f2f2f5; --muted:#9a9aa8;
+    --accent:#ffd60a; --accent-ink:#141414; --ok:#36d399; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--body)}
+  a{color:var(--accent)}
+  .topnav{border-bottom:1px solid var(--line)}
+  .topnav div{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;min-height:60px}
+  .topnav a{color:var(--muted);text-decoration:none;font-weight:700;font-size:15px;padding:8px 0;border-bottom:2px solid transparent}
+  .topnav a:hover{color:var(--text)}
+  .topnav a[aria-current=page]{color:var(--text);border-bottom-color:var(--accent)}
+  .topnav .brand{font:800 18px/1 var(--head);color:var(--text);letter-spacing:-.02em;margin-right:auto;border:0}
+  .topnav .brand i{font-style:normal;color:var(--accent)}
+  header{max-width:1120px;margin:0 auto;padding:40px 20px 20px}
+  h1{font:800 clamp(40px,7.2vw,80px)/1.02 var(--head);margin:0 0 20px;letter-spacing:-.035em;max-width:13em;text-wrap:balance}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);margin:0;max-width:640px;font-size:18px}
+  main{max-width:1120px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 380px;gap:28px;align-items:start}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+  .card h2{font:700 20px/1.25 var(--head);letter-spacing:-.02em;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+  .card h2 .hint{font-family:var(--body);letter-spacing:0}
+  .part-h b{font:600 16px/1.3 var(--head);letter-spacing:-.01em}
+  .num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-grid;place-items:center;font-size:13px;font-weight:800}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  label b{color:var(--text);font-weight:600}
+  textarea{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;resize:vertical}
+  textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  input,select{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:560px){.row{grid-template-columns:1fr}}
+  .hint{font-size:13px;line-height:1.5;color:var(--muted);margin-top:6px}
+  input,select,button{line-height:1.4}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;transition:.15s;display:flex;gap:16px;align-items:center;justify-content:center;min-height:120px}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#1b1b12}
+  .drop img{max-height:110px;max-width:110px;border-radius:10px;object-fit:cover;display:none}
+  .drop.has img{display:block}
+  .keyrow{display:flex;gap:8px}
+  .keyrow input{flex:1}
+  button{font:inherit;line-height:1.4;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;font-weight:700}
+  .primary{background:var(--accent);color:var(--accent-ink);width:100%;font-size:16px}
+  .primary:disabled{opacity:.5;cursor:not-allowed}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .small{padding:9px 12px;font-size:13px}
+  .actions{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+  .cost{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin:12px 0}
+  .cost b{color:var(--text)}
+  .side{position:sticky;top:16px}
+  .phone{background:#000;border:1px solid var(--line);border-radius:28px;padding:10px;aspect-ratio:9/16;display:grid;place-items:center;overflow:hidden;position:relative}
+  .phone canvas{width:100%;height:100%;border-radius:20px;background:#111}
+  .phone .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;font-size:14px}
+  .jobs{margin-top:14px;display:grid;gap:8px}
+  .job{display:flex;justify-content:space-between;align-items:center;background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px}
+  .job .st{color:var(--muted)}
+  .job .st.ok{color:var(--ok)} .job .st.err{color:var(--err)}
+  .bar{height:6px;background:#22222a;border-radius:6px;overflow:hidden;margin-top:12px;display:none}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  #status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}
+  #status.err{color:var(--err)}
+  .downloads{display:none;gap:8px;margin-top:14px;flex-direction:column}
+  .downloads a{display:block;text-align:center;text-decoration:none}
+  .dl-main{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:12px;font-weight:800}
+  .stats{display:none;margin-top:12px;font-size:13px;color:var(--muted);background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  details{margin-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .req{font-size:11px;color:var(--accent);font-weight:600;margin-left:4px}
+  .fill{width:100%;margin-top:16px;background:linear-gradient(90deg,#2a2510,#1d1d24);color:var(--accent);border:1px solid #4a4220;font-size:15px}
+  .fill:hover{border-color:var(--accent)}
+  .center{text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{background:#1f1f27;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:500;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  input.flash{animation:flash .6s}
+  @keyframes flash{0%{background:#3a3412}100%{background:#0f0f13}}
+  .part{border-top:1px solid var(--line);padding:14px 0 4px}
+  .part:first-of-type{border-top:0;padding-top:4px}
+  .part-h{display:flex;gap:10px;align-items:baseline;margin-bottom:8px;flex-wrap:wrap}
+  .part-h span{font-size:12px;color:var(--muted)}
+  .ideas-toggle{background:none;border:0;color:var(--accent);font-size:12.5px;font-weight:600;padding:6px 0 0;cursor:pointer}
+  .ideas-toggle:hover{text-decoration:underline}
+  .chips.collapsed{display:none}
+  .chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+  .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+  .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+  footer{max-width:1120px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:13px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .thumbs:empty{display:none}
+  .tb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0f0f13}
+  .tb img{width:100%;height:100%;object-fit:cover;display:block}
+  .tb b{position:absolute;left:4px;top:4px;background:var(--accent);color:var(--accent-ink);border-radius:999px;font-size:11px;padding:0 6px;line-height:18px}
+  .tb button{position:absolute;right:3px;top:3px;width:22px;height:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:13px;line-height:22px}
+  .tb.add{display:grid;place-items:center;color:var(--muted);font-size:26px;cursor:pointer;border-style:dashed}
+  .tb.add:hover{border-color:var(--accent);color:var(--accent)}
+  .scene-photos{display:grid;gap:6px;margin-top:10px}
+  .scene-photos label{display:grid;grid-template-columns:1fr 130px;align-items:center;gap:10px;margin:0;color:var(--text);font-size:13px}
+  .scene-photos select{padding:7px 9px}
+  .mixer{display:grid;gap:6px;margin-top:12px}
+  .mixer label{display:grid;grid-template-columns:90px 1fr 48px;align-items:center;gap:10px;margin:0;color:var(--text)}
+  .mixer input{padding:0;accent-color:var(--accent)}
+  .mixer span{font-size:12px;color:var(--muted);text-align:right}
+  label.check{display:flex;gap:8px;align-items:center;color:var(--text);margin-top:14px;cursor:pointer}
+  label.check input{width:auto;margin:0;accent-color:var(--accent)}
+  label.check .hint{margin:0}
+  .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .kind{background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:10px 8px;font-weight:600;font-size:13.5px}
+  .kind small{display:block;color:var(--muted);font-weight:400;font-size:11.5px;margin-top:2px}
+  .kind.on{border-color:var(--accent);background:#1b1b12;color:var(--accent)}
+  .pill{display:inline-block;background:#22222a;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
+</style>
+</head>
+<body>
+<nav class="topnav"><div>
+  <a class="brand" href="/">Ad<i>Lab</i></a>
+  <a href="/">Home</a>
+  <a href="/ads" aria-current="page">Photo to Ads</a>
+  <a href="/compare">Model Arena</a>
+</div></nav>
+<header>
+  <h1>One product photo → <span>video ads</span> in minutes</h1>
+  <p class="sub">Drop a photo, describe your product, and get a scroll-stopping vertical ad (problem hook → benefit → proof → offer) plus the raw clips. The motion is generated by the <a href="https://magichour.ai/api" target="_blank" rel="noopener">Magic Hour API</a> using <b>your own API key</b>.</p>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2><span class="num">1</span> What are you advertising?</h2>
+      <div class="kinds" id="kinds" role="radiogroup" aria-label="What are you advertising?">
+        <button type="button" class="kind on" data-kind="product" role="radio" aria-checked="true">A product<small>photo of the item</small></button>
+        <button type="button" class="kind" data-kind="service" role="radio" aria-checked="false">A service<small>photo of your work</small></button>
+        <button type="button" class="kind" data-kind="website" role="radio" aria-checked="false">Website / app<small>a screenshot</small></button>
+      </div>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload photo or screenshot">
+        <img id="thumb" alt="Preview">
+        <div><b id="dropTitle">Drop a photo here</b> or click to choose<div class="hint" id="dropHint">Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.</div></div>
+      </div>
+      <div class="thumbs" id="thumbs" aria-label="Your photos"></div>
+      <div class="hint" id="photosHint">Up to 4 photos. More angles (side, back, close-up, in use) give each scene something real to show, so the AI invents less.</div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span> Tell us about it</h2>
+      <div class="row">
+        <div><label for="product"><b id="nameLabel">Product name</b> <span class="req">required</span></label><input id="product" placeholder="Juniper Cold Brew" maxlength="40"></div>
+        <div id="catBox"><label for="category"><b>What kind of product?</b></label>
+          <select id="category">
+            <option value="auto">Not sure? We'll guess from the name</option>
+            <option value="gaming">Gaming / desk setup</option>
+            <option value="beauty">Beauty / skincare</option>
+            <option value="food">Food / drink</option>
+            <option value="fitness">Fitness / sports</option>
+            <option value="fashion">Clothing / shoes / accessories</option>
+            <option value="home">Home / kitchen</option>
+            <option value="tech">Tech / gadgets</option>
+            <option value="pets">Pets</option>
+            <option value="kids">Kids / toys</option>
+            <option value="other">Something else</option>
+          </select></div>
+      </div>
+      <div class="row">
+        <div><label for="feature"><b>What makes it special?</b></label><input id="feature" placeholder="keeps coffee hot for 3 hours" maxlength="50"></div>
+        <div><label for="audience"><b>Who is it for?</b></label><input id="audience" placeholder="busy students" maxlength="30"></div>
+      </div>
+      <div class="hint">These two make your captions specific to <i>your</i> product instead of generic.</div>
+      <button type="button" class="fill" id="fill">Fill everything for me</button>
+      <div class="hint center" id="fillhint">With a photo, AI looks at it and writes your name, hook, benefit, and scenes. Click again for a different combo. Proof and offer stay yours to fill in.</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span> Build your ad <span class="hint" style="margin:0;font-weight:400">tap an option or type your own</span></h2>
+
+      <div class="part">
+        <div class="part-h"><b>Hook</b><span>first 3 seconds: stop the scroll</span></div>
+        <input id="problem" placeholder="Is your coffee *bitter* every morning?" maxlength="70">
+        <div class="chips" data-for="problem"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Benefit</b><span>why they should care</span></div>
+        <input id="benefit" placeholder="Smooth coffee, *zero* bitterness" maxlength="70">
+        <div class="chips" data-for="benefit"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Proof</b><span>optional, must be true: fill in the ___</span></div>
+        <input id="proof" placeholder="e.g. Rated 4.9 stars by 300 customers" maxlength="60">
+        <div class="chips" data-for="proof"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Offer</b><span>optional, only if you really offer it</span></div>
+        <input id="offer" placeholder="Free shipping" maxlength="40">
+        <div class="chips" data-for="offer"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Button</b><span>what you want them to do</span></div>
+        <input id="cta" value="Shop now" maxlength="24">
+        <div class="chips" data-for="cta"></div>
+        <label for="site">Your website (optional, shown under the button)</label>
+        <input id="site" placeholder="yourshop.com" maxlength="40" autocomplete="url">
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Scenes</b><span>Magic Hour camera moves, pick 1 to 4 (each = 1 clip)</span></div>
+        <div class="chips" id="scenes"></div>
+        <div class="scene-photos" id="scenePhotos"></div>
+        <label for="action" style="margin-top:10px">Custom movement (optional)</label>
+        <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
+        <label class="check"><input type="checkbox" id="singles" checked> Also make a short ad from each scene <span class="hint">(free: no extra credits, adds ~8 s of editing per scene)</span></label>
+        <label class="check"><input type="checkbox" id="endFrame" checked> Keep it accurate: start and end every clip on your photo <span class="hint">(stops the AI inventing parts it can't see, like the back of a chair; less wild motion)</span></label>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Talking presenter</b><span>Magic Hour AI UGC: a person says your hook out loud, then the ad cuts to your scenes</span></div>
+        <label class="check"><input type="checkbox" id="ugcOn"> Open the ad with a talking presenter <span class="hint">(uses extra credits)</span></label>
+        <div id="ugcBox" style="display:none">
+          <div class="chips" id="ugcSrc" role="radiogroup" aria-label="Presenter photo">
+            <button type="button" class="chip on" data-src="ai" role="radio" aria-checked="true">AI creates a person with your product</button>
+            <button type="button" class="chip" data-src="upload" role="radio" aria-checked="false">Use my own photo of a person</button>
+          </div>
+          <div id="ugcUploadRow" style="display:none;margin-top:10px">
+            <input type="file" id="ugcFile" accept="image/*">
+            <div class="hint">A clear, front-facing photo of a real person (ideally with your product). Only use photos of people who agreed to appear in your ad.</div>
+          </div>
+          <label for="ugcScript">What the presenter says <span class="hint" id="ugcLen"></span></label>
+          <textarea id="ugcScript" rows="3" maxlength="300" placeholder="Back sore after gaming? This chair is built for long sessions."></textarea>
+          <div class="hint">Keep it to 1–2 short sentences. Describe the product; don't have the AI person claim things they haven't done ("I've used this for a year"), since that's a fake testimonial.</div>
+          <div class="row">
+            <div><label for="ugcModel">Presenter model</label>
+              <select id="ugcModel"><option value="ltx-2.5">ltx-2.5 (cheapest)</option><option value="kling-3.0">kling-3.0</option><option value="veo3.1">veo3.1 (most realistic)</option></select></div>
+            <div><label>&nbsp;</label><div class="hint" id="ugcInfo">Free demo shows a placeholder for this clip.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Sound</b><span>ads with sound do better; voiceover and AI music use a few extra credits</span></div>
+
+        <label class="check"><input type="checkbox" id="voOn"> Add an AI voiceover <span class="hint">(Magic Hour AI Voice)</span></label>
+        <div id="voBox" style="display:none">
+          <div class="keyrow" style="margin-top:8px">
+            <select id="voVoice" aria-label="Voice"><option value="">Paste your API key in step 4, then load voices</option></select>
+            <button type="button" class="ghost small" id="voLoad">Load voices</button>
+            <button type="button" class="ghost small" id="voPlay" title="Hear a sample of this voice">Sample</button>
+          </div>
+          <label for="voText">What the voice says: <b>one line per scene</b> <span class="hint" id="voLen"></span></label>
+          <textarea id="voText" rows="4" maxlength="600" placeholder="Back sore after gaming?&#10;This chair is built for long sessions.&#10;Shop now."></textarea>
+          <div class="hint">Line 1 plays with scene 1, line 2 with scene 2, and so on; the <b>last line</b> plays on the end card. The captions show the same words. If there's a talking presenter, the voice starts after they finish. Short lines (under ~10 words) fit a scene best. Long web links are shown, not read aloud.</div>
+        </div>
+
+        <label for="musicSrc" style="margin-top:14px"><b>Background music</b></label>
+        <div class="row">
+          <select id="musicSrc">
+            <option value="none">No music</option>
+            <option value="ai">AI music from Magic Hour (about 1 credit/second)</option>
+            <option value="file">Upload my own track</option>
+          </select>
+          <select id="musicMood" aria-label="Music mood">
+            <option value="upbeat">Upbeat pop</option><option value="energetic">Energetic / hype</option>
+            <option value="chill">Chill lo-fi</option><option value="cinematic">Cinematic / epic</option>
+            <option value="acoustic">Warm acoustic</option>
+          </select>
+        </div>
+        <div id="musicFileRow" style="display:none;margin-top:8px">
+          <input type="file" id="musicFile" accept="audio/*">
+          <div class="hint">Only use music you have the rights to use in ads.</div>
+        </div>
+
+        <div class="mixer">
+          <label>Voiceover <input type="range" id="volVoice" min="0" max="150" value="100"><span id="volVoiceV">100%</span></label>
+          <label>Presenter <input type="range" id="volPres" min="0" max="150" value="100"><span id="volPresV">100%</span></label>
+          <label>Music <input type="range" id="volMusic" min="0" max="150" value="60"><span id="volMusicV">60%</span></label>
+        </div>
+        <label class="check"><input type="checkbox" id="duck" checked> Lower the music while someone is talking</label>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Editing style</b><span>free: done in your browser, no extra credits</span></div>
+        <div class="chips" id="styles"></div>
+      </div>
+
+      <div class="part">
+        <div class="part-h"><b>Caption color</b><span>highlight + button</span></div>
+        <div class="chips" id="colors"></div>
+      </div>
+
+      <div class="hint">Put *stars* around a word to highlight it. Numbers highlight automatically. The preview on the right updates as you type.</div>
+      <details>
+        <summary>Advanced</summary>
+        <div class="row">
+          <div><label for="model">Magic Hour model</label>
+            <select id="model"><option value="ltx-2.5">ltx-2.5 (cheap, fast)</option><option value="minimax-h3">minimax-h3</option><option value="kling-3.0">kling-3.0</option><option value="seedance-2.0">seedance-2.0</option></select></div>
+          <div><label for="resolution">Resolution</label>
+            <select id="resolution"><option>480p</option><option>720p</option><option>1080p</option></select></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">4</span> Your Magic Hour API key</h2>
+      <div class="keyrow">
+        <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
+        <button class="ghost small" id="showkey" type="button">Show</button>
+      </div>
+      <div class="hint">No key? <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get one free at magichour.ai/developer</a> (new accounts get free credits). Your key is only used to send this request to Magic Hour. It's never saved or logged, and generation uses <b>your</b> credits.</div>
+      <div class="cost"><span>Estimated cost</span><b id="estimate">~360 credits</b></div>
+      <div class="actions">
+        <button class="primary" id="go">Generate ads</button>
+        <button class="ghost" id="demo" title="Free preview: fakes the motion with a zoom, no key needed">Free demo</button>
+      </div>
+      <div class="bar" id="bar"><i></i></div>
+      <div id="status" role="status"></div>
+      <div class="jobs" id="jobs"></div>
+      <button type="button" class="ghost small" id="skipWait" style="display:none;width:100%;margin-top:10px"></button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="phone">
+      <canvas id="canvas" width="720" height="1280"></canvas>
+      <div class="empty" id="empty">Your ad will play here while it renders.</div>
+    </div>
+    <div class="downloads" id="downloads"></div>
+    <div class="stats" id="stats"></div>
+  </aside>
+</main>
+
+<footer>
+  <span class="pill">Built with the Magic Hour API</span>
+  Videos are edited in your browser. Nothing is stored on this site.
+</footer>
+
+<script>
+// ------------------------------------------------------------ prompts
+// What's being advertised changes the wording, the camera moves, and what the AI must keep intact.
+const KINDS = {
+  product: { name: "Product name", namePh: "Juniper Cold Brew", title: "Drop a photo here",
+    hint: "Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.",
+    featurePh: "keeps coffee hot for 3 hours", actionPh: "the sneaker slowly spins and laces flutter", cta: "Shop now",
+    // one photo only shows one side: big turns make the AI invent the back (and it gets it wrong)
+    keep: " Keep the product's shape, colors, logo and materials exactly as in the photo. Keep the side shown in the photo facing the camera; never show or invent the back or sides that aren't visible in the photo. No added text." },
+  service: { name: "Business or service name", namePh: "Sparkle Home Cleaning", title: "Drop a photo of your work",
+    hint: "Your work, your team, or a before/after shot. Bright, real photos look best.",
+    featurePh: "same-day deep cleaning", actionPh: "the cleaner wipes the counter and it shines", cta: "Book now",
+    keep: " Keep people, faces and the setting realistic and consistent with the photo. No added text." },
+  website: { name: "Website or app name", namePh: "PlanIt Budget App", title: "Drop a screenshot",
+    hint: "A screenshot of your homepage or app. Tall phone screenshots look best. Big, simple screens work better than busy ones.",
+    featurePh: "tracks every expense automatically", actionPh: "the page gently scrolls to the pricing section", cta: "Try it free",
+    keep: " Keep all text, logos, layout and colors exactly as in the image and perfectly sharp. Do not add, remove or change any text." },
+};
+let KIND = "product";
+// Each scene = one Magic Hour image-to-video clip.
+const MOTIONS = {
+  // keys stay "spin"/"orbit" so saved choices and AI suggestions keep working; the moves are now
+  // small (~15-20°) so the AI never has to make up the back of the product
+  spin:      { label: "Gentle turn", prompt: "The product turns slightly, about 15 degrees to one side and smoothly back, as if on a slow turntable; its front stays facing the camera the whole time. Clean studio lighting with moving highlights, sharp focus." },
+  orbit:     { label: "Small camera arc", prompt: "The camera arcs slowly about 20 degrees around the front of the product while gently pushing in; the front of the product stays toward the camera. Premium commercial lighting with moving highlights." },
+  reveal:    { label: "Dramatic reveal", prompt: "The scene starts dark, then a bright sweep of light reveals the product as the camera pushes in, cinematic high-contrast commercial." },
+  lifestyle: { label: "Real-life scene", prompt: "The product in a bright real-life setting where it would naturally be used, warm sunlight shifting across it as the camera glides closer; the product is the hero of the shot." },
+  closeup:   { label: "Close-up details", prompt: "Macro camera glides across the product's details and textures, then pulls back to show the full product in one smooth move." },
+  float:     { label: "Float + sparkles", prompt: "The product floats gently in mid-air, front facing the camera, with glowing light particles swirling around it, bold advertising style." },
+  drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
+  pushin:    { label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in toward the product, soft studio lighting, minimal movement." },
+  // services: bring a real photo of the work to life
+  svc_life:   { kind: "service", label: "Bring it to life", prompt: "Bring the photo to life with natural, realistic movement of the people and setting while the camera slowly glides closer. Warm, inviting commercial look." },
+  svc_reveal: { kind: "service", label: "Light sweep", prompt: "A soft sweep of bright light moves across the scene as the camera gently pushes in, clean and cinematic." },
+  svc_orbit:  { kind: "service", label: "Camera arc", prompt: "Smooth, slow camera arc around the scene that reveals depth, premium commercial look." },
+  svc_pushin: { kind: "service", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in, soft natural light, minimal movement." },
+  // websites/apps: move the camera, never the text
+  web_pushin: { kind: "website", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in on the screen, very subtle movement." },
+  web_scroll: { kind: "website", label: "Gentle scroll", prompt: "The camera slowly pans downward across the page as if gently scrolling, smooth and steady." },
+  web_glow:   { kind: "website", label: "Light + particles", prompt: "A soft light sweeps across the screen and subtle glowing particles drift in front of it, modern tech-ad style." },
+  web_tilt:   { kind: "website", label: "3D tilt", prompt: "The screen slowly tilts in 3D perspective and floats against a dark gradient background, sleek product-launch style." },
+};
+const kindOf = (k) => MOTIONS[k]?.kind || "product";
+const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
+const RATES = { "ltx-2.5|480p": 24 };   // credits per second (Magic Hour docs)
+const SECONDS = 5;
+
+// ------------------------------------------------------------ dom helpers
+const $ = (id) => document.getElementById(id);
+const canvas = $("canvas"), ctx = canvas.getContext("2d");
+const CW = canvas.width, CH = canvas.height, S = CW / 1080; // design at 1080 wide
+let photo = null;      // { blob, url, img }
+let busy = false;
+
+function setStatus(msg, err = false) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+function setBar(p) { $("bar").style.display = "block"; $("bar").firstElementChild.style.width = Math.round(p * 100) + "%"; }
+function val(id) { return $(id).value.trim(); }
+
+let chosenScenes = ["spin", "lifestyle", "reveal"];
+let ACCENT = COLORS.Yellow;
+const STYLES = {
+  punchy: "Punchy: word-by-word captions, quick cuts, zoom punches",
+  smooth: "Smooth: calm crossfades, full-sentence captions",
+};
+let STYLE = "punchy";
+function updateEstimate() {
+  const n = chosenScenes.length, r = RATES[$("model").value + "|" + $("resolution").value];
+  const ugc = $("ugcOn")?.checked ? " + talking presenter (see Magic Hour pricing)" : "";
+  $("estimate").textContent = !n ? "pick at least 1 scene"
+    : (r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing") + ugc;
+}
+["model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
+
+$("showkey").onclick = () => {
+  const k = $("key"); k.type = k.type === "password" ? "text" : "password";
+  $("showkey").textContent = k.type === "password" ? "Show" : "Hide";
+};
+
+// ------------------------------------------------------------ photo input
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addPhotos(e.dataTransfer.files); };
+$("file").onchange = (e) => { addPhotos(e.target.files); e.target.value = ""; };   // reset so the same file can be re-added
+
+// ---- several photos: photo 1 is the main one (preview, AI fill); each scene can use a different one
+const MAX_PHOTOS = 4;
+let photos = [];          // [{ blob, url, img }]
+let scenePhoto = {};      // scene key -> photo index the seller picked (otherwise scene i uses photo i)
+async function addPhotos(files) {
+  const list = [...(files || [])];
+  if (!list.length) return;
+  const room = MAX_PHOTOS - photos.length;
+  if (room <= 0) return setStatus(`Up to ${MAX_PHOTOS} photos. Remove one first.`, true);
+  for (const f of list.slice(0, room)) await loadPhoto(f);
+  if (list.length > room) setStatus(`Only the first ${room} were added (up to ${MAX_PHOTOS} photos).`, true);
+}
+function photosChanged(mainChanged) {
+  photo = photos[0] || null;
+  for (const k of Object.keys(scenePhoto)) if (scenePhoto[k] >= photos.length) delete scenePhoto[k];
+  if (mainChanged) { ai = null; aiTried = null; fillTurn = 0; }   // AI suggestions were for the old main photo
+  $("thumb").src = photo ? photo.url : ""; drop.classList.toggle("has", !!photo);
+  renderThumbs(); renderScenePhotos(); preview("problem");
+}
+function renderThumbs() {
+  const box = $("thumbs"); box.innerHTML = "";
+  if (!photos.length) return;
+  photos.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "tb";
+    d.innerHTML = `<img alt="Photo ${i + 1}"><b>${i ? i + 1 : "1 · main"}</b><button type="button" aria-label="Remove photo ${i + 1}">×</button>`;
+    d.querySelector("img").src = p.url;
+    d.querySelector("button").onclick = () => { photos.splice(i, 1); photosChanged(i === 0); };
+    box.appendChild(d);
+  });
+  if (photos.length < MAX_PHOTOS) {
+    const add = document.createElement("button");
+    add.type = "button"; add.className = "tb add"; add.textContent = "+"; add.title = "Add another photo (side, back, close-up…)";
+    add.setAttribute("aria-label", "Add another photo");
+    add.onclick = () => $("file").click();
+    box.appendChild(add);
+  }
+}
+// which photo scene number i (key = its motion) uses
+function photoFor(i, key) {
+  const n = Math.max(1, photos.length), pick = scenePhoto[key];
+  return pick !== undefined && pick < photos.length ? pick : i % n;
+}
+function renderScenePhotos() {
+  const box = $("scenePhotos"); box.innerHTML = "";
+  if (photos.length < 2) return;
+  chosenScenes.forEach((k, i) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<span></span><select></select>`;
+    l.firstElementChild.textContent = `Scene ${i + 1} · ${MOTIONS[k].label} uses`;
+    const s = l.querySelector("select");
+    photos.forEach((_, j) => s.add(new Option(`Photo ${j + 1}`, j)));
+    s.value = photoFor(i, k);
+    s.onchange = () => { scenePhoto[k] = Number(s.value); };
+    box.appendChild(l);
+  });
+}
+
+async function loadPhoto(file) {
+  if (file.type && !file.type.startsWith("image/")) return setStatus("That file isn't a picture. Please choose a photo.", true);
+  if (photos.length >= MAX_PHOTOS) return setStatus(`Up to ${MAX_PHOTOS} photos. Remove one first.`, true);
+  let img;
+  try { img = await loadImage(URL.createObjectURL(file)); }
+  catch {
+    return setStatus(/hei[cf]/i.test(file.type + file.name)
+      ? "This browser can't open iPhone HEIC photos. Take a screenshot of the photo, or set your iPhone camera to 'Most Compatible' (Settings → Camera → Formats), then try again."
+      : "Couldn't open that picture. Try saving it as a JPG or taking a screenshot of it.", true);
+  }
+  // shrink to max 1536px and re-encode as JPEG so the upload stays small
+  const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);   // transparent PNGs get a white background
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+  const url = URL.createObjectURL(blob);
+  photos.push({ blob, url, img: await loadImage(url) });
+  setStatus("");
+  photosChanged(photos.length === 1);
+}
+// any photo -> JPEG blob, max 1536 px (keeps uploads small)
+async function shrinkToJpeg(file) {
+  const img = await loadImage(URL.createObjectURL(file));
+  const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+}
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function blobToBase64(blob) {
+  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
+}
+
+// ------------------------------------------------------------ options for every part
+const CATS = {
+  gaming:  { noun: "setup", who: "gamers", scenes: ["spin", "reveal", "lifestyle"],
+    pains: ["Back *sore* after gaming?", "Still losing in an *uncomfortable* setup?", "Is your setup holding you *back*?"],
+    wins: ["Built for *long* gaming nights", "Level up your *whole* setup", "Comfort that lasts *every* match"] },
+  beauty:  { noun: "routine", who: "skincare lovers", scenes: ["float", "closeup", "lifestyle"],
+    pains: ["Tired of *dull* skin?", "Skin feeling *dry* by noon?", "Is your routine *missing* something?"],
+    wins: ["*Glowing* skin, every day", "Gentle enough for *daily* use", "Hydration that *lasts*"] },
+  food:    { noun: "treat", who: "foodies", scenes: ["drop", "closeup", "lifestyle"],
+    pains: ["Bored of the *same* old flavors?", "Craving something *better*?", "Need a *new* favorite?"],
+    wins: ["Real ingredients, *real* flavor", "Your new *favorite* treat", "Tastes as good as it *looks*"] },
+  fitness: { noun: "workout gear", who: "athletes", scenes: ["drop", "spin", "lifestyle"],
+    pains: ["Workouts feeling *harder* than they should?", "Gear holding you *back*?", "Ready to *crush* your goals?"],
+    wins: ["Train *harder*, recover *faster*", "Built for *every* workout", "Keeps up with *you*"] },
+  fashion: { noun: "fit", who: "trendsetters", scenes: ["spin", "lifestyle", "closeup"],
+    pains: ["Nothing to *wear* again?", "Your closet is *missing* this.", "Want to *stand out*?"],
+    wins: ["Style you'll wear *every* day", "Comfort *and* style", "Goes with *everything*"] },
+  home:    { noun: "everyday essential", who: "homeowners", scenes: ["lifestyle", "orbit", "closeup"],
+    pains: ["Still doing it the *hard* way?", "Is your home *missing* this?", "Want every day to be *easier*?"],
+    wins: ["Saves you time *every* day", "Looks great in *any* room", "Small upgrade, *big* difference"] },
+  tech:    { noun: "gadget", who: "tech lovers", scenes: ["float", "spin", "reveal"],
+    pains: ["Still using *old* tech?", "Tired of things that *don't* just work?", "Is your desk *missing* this?"],
+    wins: ["Tech that just *works*", "Faster, *smarter*, easier", "Upgrade your *daily* routine"] },
+  pets:    { noun: "pet must-have", who: "pet parents", scenes: ["lifestyle", "spin", "drop"],
+    pains: ["Is your pet *bored*?", "Tired of *chewed-up* toys?", "Does your pet deserve *better*?"],
+    wins: ["Pets *love* it", "Built to *last*", "Made for *happy* pets"] },
+  kids:    { noun: "toy", who: "parents", scenes: ["drop", "float", "lifestyle"],
+    pains: ["Kids *bored* already?", "Want less screen time and *more* fun?", "Looking for a toy they'll *actually* use?"],
+    wins: ["Hours of *fun*", "Fun *and* learning", "Kid-tested, *parent*-approved"] },
+  service: { noun: "pro", who: "busy people", scenes: ["svc_life", "svc_reveal", "svc_pushin"],
+    pains: ["Still doing it *yourself*?", "Tired of waiting for *help*?", "Need it done *right*?"],
+    wins: ["Done *right* the first time", "Get your *weekends* back", "*Friendly* pros, great results"] },
+  website: { noun: "app", who: "people like you", scenes: ["web_pushin", "web_scroll", "web_glow"],
+    pains: ["Still doing it the *slow* way?", "Too many tabs, *too* little time?", "Wish this was *easier*?"],
+    wins: ["Get it done in *minutes*", "Everything in *one* place", "Simple, *fast*, and easy"] },
+  other:   { noun: "find", who: "people like you", scenes: ["spin", "lifestyle", "reveal"],
+    pains: ["Still looking for the *right* one?", "Tired of settling for *less*?", "Want something *better*?"],
+    wins: ["Quality you can *feel*", "Made to make life *easier*", "Your new *favorite* thing"] },
+};
+const GUESS = {
+  gaming: /gam|chair|desk|keyboard|mouse|headset|controller|console|monitor|rgb/i,
+  beauty: /serum|cream|skin|lotion|lip|makeup|mascara|perfume|cologne|shampoo|hair|nail|soap|beauty|cosmetic|sunscreen/i,
+  food: /coffee|tea|brew|snack|chocolate|cookie|sauce|candy|juice|drink|soda|chips|honey|spice|bread|cake|food/i,
+  fitness: /gym|yoga|dumbbell|weight|protein|fitness|sport|ball|bike|running|resistance|workout/i,
+  fashion: /shirt|hoodie|jacket|dress|shoe|sneaker|boot|hat|cap|bag|wallet|watch|ring|necklace|jewel|sock|jeans|sunglass/i,
+  home: /mug|cup|lamp|candle|pillow|blanket|kitchen|pan|pot|knife|plant|vase|towel|rug|decor|bed|sofa|cleaner|bottle/i,
+  tech: /phone|charger|cable|speaker|earbud|headphone|laptop|tablet|camera|drone|smart|usb|power bank|tech|gadget/i,
+  pets: /dog|\bcat\b|pet|puppy|kitten|leash|collar|litter|aquarium/i,
+  kids: /kid|toy|baby|lego|puzzle|plush|doll/i,
+};
+function catKey() {
+  if (KIND !== "product") return KIND;
+  const v = $("category").value;
+  if (v !== "auto") return v;
+  // the product name decides first ("Ember Mug" is a mug, even if the description says coffee)
+  for (const text of [val("product"), val("feature")])
+    for (const [k, re] of Object.entries(GUESS)) if (text && re.test(text)) return k;
+  return "other";
+}
+function cat() { return CATS[catKey()]; }
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
+
+function options() {
+  const c = cat(), p = val("product") || "this", f = val("feature").replace(/[.!]+$/, ""), a = val("audience") || c.who;
+  const hooks = [
+    ...(ai?.hooks || []),
+    f && `${cap(f)}? *Yes*, really.`,
+    c.pains[0],
+    `*${cap(a)}*, you need to see this.`,
+    c.pains[1],
+    c.pains[2],
+    `POV: you finally found the perfect ${c.noun}.`,
+    `Stop scrolling. Meet *${p}*.`,
+    `The upgrade you didn't know you *needed*.`,
+    `The perfect *gift* for ${a}.`,
+    `Before vs. *after* ${p}.`,
+    `Why everyone's asking about *${p}*.`,
+  ].filter(Boolean);
+  const benefits = [
+    ...(ai?.benefits || []),
+    f && cap(f),
+    f && `${p} ${f}`,
+    `Made for *${a}*`,
+    ...c.wins,
+    `${p}: small price, *big* upgrade`,
+  ].filter((t, i, all) => t && all.indexOf(t) === i);
+  const proofs = [
+    "Rated ___ stars by ___ customers",
+    "Over ___ happy customers",
+    "___-day money-back guarantee",
+    "Handmade in ___",
+    "Made with ___",
+    "As seen on ___",
+  ];
+  const offers = ["Free shipping", "___% off this week", "Buy 1, get 1 free", "Launch price", "Limited stock", "New arrival", "Free gift with every order", "Back in stock"];
+  const ctas = [ai?.cta, ...{
+    product: ["Shop now", "Order today", "Get yours", "Grab yours", "Tap to shop", "Link in bio", "Pre-order now", "Learn more"],
+    service: ["Book now", "Book today", "Get a quote", "Call us today", "Message us", "Link in bio", "Learn more"],
+    website: ["Try it free", "Sign up", "Download now", "Get started", "Visit the site", "Link in bio", "Learn more"],
+  }[KIND]].filter((t, i, all) => t && all.indexOf(t) === i);
+  return { problem: hooks, benefit: benefits, proof: proofs, offer: offers, cta: ctas };
+}
+
+function setField(id, text) {
+  const el = $(id); el.value = text;
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  const blank = text.indexOf("___");
+  if (blank >= 0) { el.focus(); el.setSelectionRange(blank, blank + 3); }   // jump straight to the blank
+}
+
+const openIdeas = new Set();   // which parts have their ideas showing (all hidden at start)
+function renderChips() {
+  const opts = options();
+  document.querySelectorAll(".chips[data-for]").forEach((box) => {
+    const id = box.dataset.for;
+    box.innerHTML = "";
+    // show/hide toggle above each list of ideas
+    let t = box.previousElementSibling;
+    if (!t || !t.classList.contains("ideas-toggle")) {
+      t = document.createElement("button");
+      t.type = "button"; t.className = "ideas-toggle";
+      t.setAttribute("aria-controls", "chips-" + id); box.id = "chips-" + id;
+      t.onclick = () => { openIdeas.has(id) ? openIdeas.delete(id) : openIdeas.add(id); renderChips(); };
+      box.before(t);
+    }
+    const n = (opts[id] || []).length, open = openIdeas.has(id);
+    t.textContent = open ? "▾ Hide ideas" : `▸ Show ${n} ideas`;
+    t.setAttribute("aria-expanded", open);
+    box.classList.toggle("collapsed", !open);
+    for (const t of opts[id] || []) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = t.replace(/\*/g, "");
+      b.onclick = () => { setField(id, t); preview(id); };
+      box.appendChild(b);
+    }
+  });
+}
+
+function renderScenes() {
+  const box = $("scenes"); box.innerHTML = "";
+  for (const [k, m] of Object.entries(MOTIONS)) {
+    if (kindOf(k) !== KIND) continue;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (chosenScenes.includes(k) ? " on" : "");
+    const n = chosenScenes.indexOf(k);
+    b.textContent = (n >= 0 ? `${n + 1}. ` : "") + m.label;
+    b.onclick = () => {
+      if (chosenScenes.includes(k)) chosenScenes = chosenScenes.filter((x) => x !== k);
+      else if (chosenScenes.length < 4) chosenScenes.push(k);
+      else return setStatus("Up to 4 scenes. Unselect one first.", true);
+      setStatus(""); renderScenes(); updateEstimate(); updateSound();
+    };
+    box.appendChild(b);
+  }
+  renderScenePhotos();
+}
+
+function renderStyles() {
+  const box = $("styles"); box.innerHTML = "";
+  for (const [k, label] of Object.entries(STYLES)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (STYLE === k ? " on" : ""); b.textContent = label;
+    b.setAttribute("aria-pressed", STYLE === k);
+    b.onclick = () => { STYLE = k; renderStyles(); };
+    box.appendChild(b);
+  }
+}
+
+function renderColors() {
+  const box = $("colors"); box.innerHTML = "";
+  for (const [name, hex] of Object.entries(COLORS)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "swatch" + (ACCENT === hex ? " on" : ""); b.title = name;
+    b.style.background = hex; b.setAttribute("aria-label", name + " captions");
+    b.onclick = () => { ACCENT = hex; renderColors(); preview(lastField); };
+    box.appendChild(b);
+  }
+}
+
+let fillTurn = 0;
+let ai = null;          // AI suggestions for the current photo (from /api/suggest)
+let aiTried = null;     // photo url we last asked about, so a failure isn't retried on every click
+
+async function askAI() {
+  aiTried = photo.url;
+  const btn = $("fill"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Looking at your photo…";
+  try {
+    const s = await api("/api/suggest", "", { method: "POST", body: JSON.stringify({
+      image: await blobToBase64(photo.blob), kind: KIND, product: val("product"), feature: val("feature"), audience: val("audience") }) });
+    ai = s;
+    // only fill the "about it" boxes the seller left empty
+    if (!val("product") && s.product) setField("product", s.product);
+    if (!val("feature") && s.feature) setField("feature", s.feature);
+    if (!val("audience") && s.audience) setField("audience", s.audience);
+    if ($("category").value === "auto" && s.category) $("category").value = s.category;
+    if (s.cta) setField("cta", s.cta);
+    if (s.script && !val("ugcScript")) { $("ugcScript").value = s.script; updateUgc(); }
+    const fit = (s.scenes || []).filter((k) => MOTIONS[k] && kindOf(k) === KIND);
+    if (fit.length) chosenScenes = fit.slice(0, 4);
+    $("fillhint").textContent = `AI filled this in from your photo. Edit anything. Click again for another combo${
+      s.left >= 0 ? ` (${s.left} AI fill${s.left === 1 ? "" : "s"} left today)` : ""}.`;
+    return true;
+  } catch (e) {
+    // limit reached, not set up, or Gemini hiccup: fall back to the built-in ideas
+    const why = (e.message || "").replace(/^\/api\/suggest failed \(\d+\):\s*/, "");
+    // temporary problems (Google overloaded, slow): let the next click ask the AI again
+    if (/Gemini error 5\d\d|overloaded|too long/i.test(why)) aiTried = null;
+    setStatus(why || "AI suggestions aren't available right now.", true);
+    return false;
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+$("fill").onclick = async () => {
+  let aiErr = false;   // keep the AI's error message visible this click
+  if (photo && !ai && aiTried !== photo.url) {
+    if (await askAI()) { fillTurn = 0; renderChips(); } else aiErr = true;
+  }
+  if (!val("product")) {
+    $("product").focus();
+    return setStatus(aiErr ? $("status").textContent + " Type your product name to use the built-in ideas."
+      : photo ? "Type your product name." : "Add a photo for AI to fill this in, or type your product name.", true);
+  }
+  const o = options(), i = fillTurn++;
+  if (ai?.hooks?.length && ai?.benefits?.length) {
+    // cycle through the AI's own pairs before falling back to the built-in ideas
+    setField("problem", ai.hooks[i % ai.hooks.length]);
+    setField("benefit", ai.benefits[i % ai.benefits.length]);
+    renderScenes(); updateEstimate(); preview("problem"); setStatus("");
+    return;
+  }
+  const hook = o.problem[i % o.problem.length];
+  const plainLow = (t) => t.replace(/\*/g, "").toLowerCase().replace(/[?.!]/g, "").trim();
+  // pick a benefit that doesn't repeat what the hook already says (feature / audience)
+  const keys = [val("feature").replace(/[.!]+$/, ""), val("audience") || cat().who].map((k) => k.toLowerCase()).filter(Boolean);
+  const used = keys.filter((k) => plainLow(hook).includes(k));
+  let ben = o.benefit.find((cand, k) => k >= 0 && !used.some((u) => plainLow(cand).includes(u)) && plainLow(cand) !== plainLow(hook)) || o.benefit[0];
+  const pool = o.benefit.filter((cand) => !used.some((u) => plainLow(cand).includes(u)));
+  if (pool.length) ben = pool[i % pool.length];
+  setField("problem", hook);
+  setField("benefit", ben);
+  chosenScenes = [...cat().scenes];
+  renderScenes(); updateEstimate(); preview("problem");
+  if (!aiErr) setStatus("");
+};
+["category"].forEach((id) => $(id).addEventListener("change", () => { fillTurn = 0; renderChips(); }));
+
+// product / service / website switch
+function setKind(k) {
+  const was = KIND; KIND = k;
+  document.querySelectorAll("#kinds .kind").forEach((b) => {
+    const on = b.dataset.kind === k; b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  const K = KINDS[k];
+  $("nameLabel").textContent = K.name; $("product").placeholder = K.namePh;
+  $("dropTitle").textContent = K.title; $("dropHint").textContent = K.hint;
+  $("feature").placeholder = K.featurePh; $("action").placeholder = K.actionPh;
+  $("catBox").style.display = k === "product" ? "" : "none";
+  // swap in this type's button text, unless the seller typed their own
+  if (was !== k && (!val("cta") || val("cta") === KINDS[was].cta)) $("cta").value = K.cta;
+  chosenScenes = [...cat().scenes];
+  ai = null; aiTried = null; fillTurn = 0;   // AI answers were written for the old type
+  renderChips(); renderScenes(); updateEstimate(); preview(lastField);
+}
+document.querySelectorAll("#kinds .kind").forEach((b) => b.onclick = () => setKind(b.dataset.kind));
+
+// ------------------------------------------------------------ talking presenter (Magic Hour AI UGC)
+// The AI Image Editor makes a 9:16 photo of a person with the product, then AI UGC makes them speak.
+const PRESENTER_PROMPT = {
+  product: "a friendly, everyday content creator with this exact product: holding it if it's small, sitting on or standing right next to it if it's large",
+  service: "a friendly person who works at this business, in the setting shown in the photo",
+  website: "a friendly content creator holding up a smartphone that shows this exact screen toward the camera",
+};
+function presenterPrompt() {
+  return `Photorealistic vertical 9:16 selfie-style video frame of ${PRESENTER_PROMPT[KIND]}, looking straight into the camera ` +
+    "mid-sentence with a natural, warm expression, bright natural light, real smartphone-camera look, authentic UGC style. " +
+    "Keep the product, logo and any on-screen text exactly as in the original image. Face and mouth clearly visible. No added text or captions.";
+}
+let ugcSrc = "ai", ugcPhoto = null;   // { blob } when the seller uploads their own presenter photo
+const plainText = (t) => t.replace(/\*/g, "");
+function defaultScript() {
+  if (ai?.script) return ai.script;
+  return [val("problem"), val("benefit")].filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || ".")).join(" ");
+}
+// ~2.6 spoken words a second, plus a beat at the end; Magic Hour takes whole seconds
+function ugcSeconds() {
+  const words = val("ugcScript").split(/\s+/).filter(Boolean).length;
+  return Math.min(10, Math.max(3, Math.ceil(words / 2.6 + 0.8)));
+}
+function updateUgc() {
+  const on = $("ugcOn").checked;
+  $("ugcBox").style.display = on ? "" : "none";
+  if (on && !val("ugcScript")) $("ugcScript").value = defaultScript();
+  $("ugcUploadRow").style.display = ugcSrc === "upload" ? "" : "none";
+  const s = ugcSeconds(), words = val("ugcScript").split(/\s+/).filter(Boolean).length;
+  $("ugcLen").textContent = words ? `(~${s} s clip${words > 24 ? ": long, try trimming it" : ""})` : "";
+  $("ugcInfo").textContent = ugcSrc === "ai"
+    ? "Makes 1 AI image + 1 spoken clip. Check the person and product look right before posting."
+    : "Makes 1 spoken clip from your photo.";
+  updateEstimate();
+}
+$("ugcOn").onchange = updateUgc;
+$("ugcScript").oninput = updateUgc;
+$("ugcModel").onchange = updateUgc;
+document.querySelectorAll("#ugcSrc .chip").forEach((b) => b.onclick = () => {
+  ugcSrc = b.dataset.src;
+  document.querySelectorAll("#ugcSrc .chip").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+  updateUgc();
+});
+// ------------------------------------------------------------ sound: voiceover, music, volumes
+const MUSIC_PROMPTS = {
+  upbeat: "Upbeat modern pop instrumental for a short product ad, catchy beat, bright synths, positive",
+  energetic: "High-energy hype instrumental for a social media ad, punchy drums, bass drops, exciting",
+  chill: "Chill lo-fi hip hop instrumental, relaxed beat, warm keys, cozy",
+  cinematic: "Cinematic epic instrumental, building drums and strings, powerful, trailer style",
+  acoustic: "Warm acoustic instrumental, light guitar and claps, friendly and happy",
+};
+let voices = [], musicFile = null;
+const vol = (id) => Number($(id).value) / 100;
+// one line per scene (hook, benefit, proof, then more benefit ideas if needed), then the call to action
+function defaultVoText() {
+  const pool = [...($("ugcOn").checked ? [] : [val("problem")]), val("benefit"), val("proof"), ...options().benefit]
+    .filter(Boolean).map((t) => plainText(t).replace(/[.!?]*$/, (m) => m || "."));
+  const body = pool.filter((t, i) => pool.indexOf(t) === i).slice(0, Math.max(1, chosenScenes.length));
+  return [...body, (val("cta") || "Shop now") + "."].join("\n");   // the website is shown on the end card, not read aloud
+}
+// A voice spelling out "www.amazon.com/Canon-..." takes ~8 s and holds the end card open, so long links aren't
+// spoken. A short name like "permivo.app" still is.
+const spoken = (t) => plainText(t).replace(/\s*(?:\b(?:at|on|from|visit)\s+)?(?:(?:https?:\/\/|www\.)\S+|[\w-]+(?:\.[\w-]+)+\/\S+)/gi, "").trim()
+  || (val("cta") || "Shop now");
+const voLines = () => val("voText").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 6);
+const voSeconds = () => voLines().join(" ").split(/\s+/).filter(Boolean).length / 2.6;
+function updateSound() {
+  const on = $("voOn").checked;
+  $("voBox").style.display = on ? "" : "none";
+  if (on && !val("voText")) $("voText").value = defaultVoText();
+  const n = voLines().length, want = chosenScenes.length + 1;   // a line per scene + the end card
+  $("voLen").textContent = !n ? "" : `(${n} line${n > 1 ? "s" : ""}, ~${Math.ceil(voSeconds())} s` +
+    (n !== want ? `; you have ${chosenScenes.length} scene${chosenScenes.length === 1 ? "" : "s"}, so ${want} lines fit best)` : ")");
+  const src = $("musicSrc").value;
+  $("musicFileRow").style.display = src === "file" ? "" : "none";
+  $("musicMood").style.display = src === "ai" ? "" : "none";
+  for (const id of ["volVoice", "volPres", "volMusic"]) $(id + "V").textContent = $(id).value + "%";
+}
+async function loadVoices() {
+  if (voices.length) return;
+  const key = val("key");
+  if (key.length < 10) { setStatus("Paste your Magic Hour API key in step 4 first, then load voices.", true); return; }
+  $("voLoad").disabled = true; $("voLoad").textContent = "Loading…";
+  try {
+    voices = (await api("/api/voices", key)).voices || [];
+    $("voVoice").innerHTML = voices.length ? "" : `<option value="">No voices found</option>`;
+    for (const v of voices) $("voVoice").add(new Option(`${v.name} (${v.id})`, v.id));
+    setStatus("");
+  } catch (e) { setStatus(e.message, true); }
+  finally { $("voLoad").disabled = false; $("voLoad").textContent = "Load voices"; }
+}
+$("voOn").onchange = () => { updateSound(); if ($("voOn").checked && val("key").length >= 10) loadVoices(); };
+$("voLoad").onclick = loadVoices;
+$("voPlay").onclick = () => {
+  const v = voices.find((x) => x.id === $("voVoice").value);
+  if (v?.preview_url) new Audio(v.preview_url).play().catch(() => setStatus("Couldn't play the sample.", true));
+};
+$("voText").oninput = updateSound;
+$("musicSrc").onchange = updateSound;
+$("musicFile").onchange = (e) => { musicFile = e.target.files[0] || null; };
+["volVoice", "volPres", "volMusic"].forEach((id) => $(id).addEventListener("input", updateSound));
+updateSound();
+
+// Fetch an audio file (through our proxy if the CDN blocks cross-origin) and decode it for mixing.
+async function loadAudio(urlOrBlob) {
+  let buf;
+  if (urlOrBlob instanceof Blob) buf = await urlOrBlob.arrayBuffer();
+  else {
+    let r = await fetch(urlOrBlob, { mode: "cors" }).catch(() => null);
+    if (!r?.ok) r = await fetch("/api/video?url=" + encodeURIComponent(urlOrBlob));
+    if (!r.ok) throw new Error("Couldn't download the audio.");
+    buf = await r.arrayBuffer();
+  }
+  return audioCtx().decodeAudioData(buf);
+}
+
+$("ugcFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { ugcPhoto = { blob: await shrinkToJpeg(f) }; setStatus(""); }
+  catch { ugcPhoto = null; setStatus("Couldn't open that presenter photo. Try a JPG or a screenshot of it.", true); }
+};
+["product", "feature", "audience"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(window._rc); window._rc = setTimeout(renderChips, 250); }));
+renderChips(); renderScenes(); renderStyles(); renderColors(); updateEstimate();
+
+// live preview of the part you're editing, on your own photo
+let previewTimer = null, lastField = "problem";
+function preview(field) {
+  if (busy) return;
+  lastField = field || lastField;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    $("empty").style.display = "none";
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, CW, CH);
+    if (photo) drawCover(photo.img, 1);
+    if (["offer", "cta", "product", "site"].includes(lastField)) {
+      drawEndCard(1, val("product") || "Your Product", val("cta") || "Shop now", val("offer"));
+    } else {
+      const text = lastField === "benefit" ? (val("benefit") || "Your main benefit")
+        : lastField === "proof" ? (val("proof") || "Your proof line")
+        : (val("problem") || "Your hook goes here");
+      drawCaption(text, 1, 0);
+    }
+  }, 60);
+}
+["problem", "benefit", "proof", "offer", "cta", "product", "site"].forEach((id) => {
+  $(id).addEventListener("input", () => preview(id));
+  $(id).addEventListener("focus", () => preview(id));
+});
+
+// ------------------------------------------------------------ api
+async function api(path, key, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { "content-type": "application/json", "x-magic-hour-key": key, ...(opts.headers || {}) },
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+  if (!res.ok) {
+    // show the real reason; Vercel crash pages are plain text like "FUNCTION_INVOCATION_FAILED"
+    const detail = data.error || (text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    throw new Error(`${path.split("?")[0]} failed (${res.status})${detail ? ": " + detail : ""}`);
+  }
+  return data;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function validate(needKey) {
+  if (!photo) return "Add a product photo first.";
+  if (!val("product")) return "Add your product name.";
+  if (!chosenScenes.length) return "Pick at least 1 scene in the Scenes section.";
+  for (const id of ["problem", "benefit", "proof", "offer", "cta"])
+    if (val(id).includes("___")) return "Fill in the ___ blank (or clear that box).";
+  if (!val("problem")) $("problem").value = options().problem[0];
+  if (!val("benefit")) $("benefit").value = options().benefit[0];
+  if ($("ugcOn").checked) {
+    if (!val("ugcScript")) return "Write what the talking presenter should say (or turn the presenter off).";
+    if (ugcSrc === "upload" && !ugcPhoto) return "Add your presenter photo, or pick \"AI creates a person\".";
+  }
+  if (needKey && $("voOn").checked) {
+    if (!val("voText")) return "Write what the voiceover says (or turn it off).";
+    if (!$("voVoice").value) return "Click \"Load voices\" in the Sound section and pick a voice.";
+  }
+  if ($("musicSrc").value === "file" && !musicFile) return "Choose your music file, or pick another music option.";
+  if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
+  return null;
+}
+
+// One row per Magic Hour job, with a running timer so you can see which step is slow.
+const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function jobRow(title) {
+  const el = document.createElement("div");
+  el.className = "job";
+  el.innerHTML = `<span></span><span class="st">waiting</span>`;
+  el.firstElementChild.textContent = title;
+  el._t0 = Date.now(); el._text = "waiting"; el._live = true;
+  $("jobs").appendChild(el);
+  const paint = () => { const st = el.querySelector(".st"); st.textContent = `${el._text} · ${mmss((el._end || Date.now()) - el._t0)}`; };
+  el._paint = paint; paint();
+  return (text, cls = "") => {
+    el._text = text;
+    if (cls) { el._live = false; el._end = Date.now(); }   // finished (ok/err): freeze the timer
+    el.querySelector(".st").className = "st " + cls; paint();
+  };
+}
+let rowTicker = null;
+function tickRows(on) {
+  clearInterval(rowTicker);
+  if (on) rowTicker = setInterval(() => document.querySelectorAll(".job").forEach((el) => el._live && el._paint?.()), 1000);
+}
+
+// Phones dim and lock the screen during the wait, and then pause the page. Keep it awake while working.
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* not supported or not allowed: nothing to do */ }
+}
+// the browser drops the lock when you switch away; take it back when you return mid-run
+document.addEventListener("visibilitychange", () => { if (busy && document.visibilityState === "visible") keepAwake(true); });
+
+const BASE_TITLE = document.title;
+function finishedSignal(ok) {
+  document.title = (ok ? "Ads ready · " : "Check your ads · ") + BASE_TITLE;
+  try { navigator.vibrate?.(ok ? [120, 80, 120] : 300); } catch {}
+  const reset = () => { document.title = BASE_TITLE; window.removeEventListener("focus", reset); document.removeEventListener("pointerdown", reset); };
+  window.addEventListener("focus", reset); document.addEventListener("pointerdown", reset);
+}
+
+// withAudio: keep the clip's sound (talking presenter) so it can be recorded into the ad
+async function loadVideo(url, withAudio = false) {
+  // Try the CDN directly; if it blocks cross-origin use, go through our proxy.
+  let blob;
+  try {
+    const r = await fetch(url, { mode: "cors" });
+    if (!r.ok) throw 0;
+    blob = await r.blob();
+  } catch {
+    const r = await fetch("/api/video?url=" + encodeURIComponent(url));
+    if (!r.ok) throw new Error("Couldn't download a finished clip.");
+    blob = await r.blob();
+  }
+  const v = document.createElement("video");
+  v.muted = !withAudio; v.playsInline = true; v.preload = "auto";
+  v.src = URL.createObjectURL(blob);
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("A clip couldn't be played.")); });
+  return { type: "video", el: v, dur: v.duration || SECONDS, blob, talking: withAudio };
+}
+
+// One shared AudioContext; created on the Generate click so the browser allows sound.
+let AC = null;
+function audioCtx() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+
+async function generate(demo) {
+  if (busy) return;
+  const problem = validate(!demo);
+  if (problem) return setStatus(problem, true);
+  busy = true; $("go").disabled = $("demo").disabled = true;
+  keepAwake(true); tickRows(true);
+  document.title = "Making your ads… · " + BASE_TITLE;
+  let finishedOk = false;
+  $("key").type = "password"; $("showkey").textContent = "Show";   // keep the key hidden while working
+  $("jobs").innerHTML = ""; $("downloads").style.display = "none"; $("downloads").innerHTML = "";
+  $("stats").style.display = "none";
+  const t0 = performance.now();
+  const action = val("action");
+  const angles = chosenScenes.map((k) => ({ key: k, ...MOTIONS[k] }));
+  const ugcOn = $("ugcOn").checked, script = val("ugcScript");
+  const voOn = $("voOn").checked && !demo, musicSrc = $("musicSrc").value;
+  // the audio engine must start inside the click, or the browser won't let it make sound
+  if ((ugcOn && !demo) || voOn || musicSrc !== "none") audioCtx();
+  const sound = { voice: null, music: null };
+  let scenes = [], names = [], credits = 0;
+  const notes = [];   // things that didn't work but didn't stop the ad
+
+  try {
+    if (demo) {
+      setStatus("Free demo: faking the motion with a zoom. No credits used.");
+      scenes = angles.map((a, i) => ({ type: "image", img: photos[photoFor(i, a.key)].img, dur: SECONDS }));
+      names = angles.map((a) => a.label);
+      if (ugcOn) {   // silent placeholder where the talking presenter will go
+        scenes.unshift({ type: "image", img: photo.img, dur: ugcSeconds(), talking: true });
+        names.unshift("Talking presenter (demo placeholder)");
+      }
+      if ($("voOn").checked) notes.push("the AI voiceover needs your API key");
+      if (musicSrc === "ai") notes.push("AI music needs your API key");
+    } else {
+      const key = val("key");
+      setStatus(photos.length > 1 ? `Uploading your ${photos.length} photos to Magic Hour…` : "Uploading your photo to Magic Hour…");
+      setBar(0.05);
+      // upload each photo once, all at the same time
+      const filePaths = await Promise.all(photos.map(async (p) => (await api("/api/upload", key, {
+        method: "POST", body: JSON.stringify({ image: await blobToBase64(p.blob), ext: "jpg" }),
+      })).file_path));
+      const file_path = filePaths[0];
+
+      setStatus("Starting Magic Hour jobs…"); setBar(0.1);
+      const jobs = [];   // kind: "scene" | "edit" (presenter photo) | "ugc" (talking clip)
+      const start = async (kind, label, body) => {
+        const row = jobRow(label);
+        try {
+          const j = await api("/api/create", key, { method: "POST", body: JSON.stringify(body) });
+          const job = { ...j, kind, row, label, done: false };
+          row("queued"); jobs.push(job);
+          return job;
+        } catch (e) {
+          if (kind === "scene") throw e;
+          row(e.message.replace(/^\/api\/create failed \(\d+\):\s*/, ""), "err");   // presenter is optional: keep going
+        }
+      };
+      const ugcBody = (img) => ({ type: "ugc", ...img, script, seconds: ugcSeconds(), model: $("ugcModel").value,
+        resolution: $("resolution").value, name: `photo-to-ads ${val("product")} presenter` });
+
+      if (ugcOn) {
+        if (ugcSrc === "upload") {
+          const up = await api("/api/upload", key, { method: "POST",
+            body: JSON.stringify({ image: await blobToBase64(ugcPhoto.blob), ext: "jpg" }) });
+          await start("ugc", "Talking presenter", ugcBody({ file_path: up.file_path }));
+        } else {
+          // more angles of the product help the image editor get it right
+          await start("edit", "Presenter photo (AI image edit)", { type: "edit", file_paths: filePaths.slice(0, 3), prompt: presenterPrompt(),
+            name: `photo-to-ads ${val("product")} presenter photo` });
+        }
+      }
+      for (const [i, a] of angles.entries()) {
+        let prompt = a.prompt + KINDS[KIND].keep;
+        if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
+        const p = photoFor(i, a.key);
+        await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,
+          resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
+      }
+      if (voOn) {   // one short recording per line, so each can be placed with its own scene
+        sound.voiceLines = voLines().map((text) => ({ text, buf: null }));
+        for (const [i, text] of voLines().entries()) {
+          const j = await start("voice", `Voiceover line ${i + 1}`, { type: "voice", text: spoken(text), voice: $("voVoice").value,
+            name: `photo-to-ads ${val("product")} voiceover ${i + 1}` });
+          if (j) j.line = i;
+        }
+      }
+      if (musicSrc === "ai") {
+        const adSecs = angles.length * SECONDS / 1.25 + (ugcOn ? ugcSeconds() : 0) + 3;
+        await start("music", "Background music (AI)", { type: "music", prompt: MUSIC_PROMPTS[$("musicMood").value],
+          seconds: Math.ceil(adSecs), name: `photo-to-ads ${val("product")} music` });
+      }
+
+      setStatus("Magic Hour is generating your clips (usually under 1 minute each; a talking presenter takes longer)…");
+      const deadline = Date.now() + 15 * 60 * 1000;
+      let round = 0, skipRest = false;
+      const skipBtn = $("skipWait");
+      skipBtn.onclick = () => { skipRest = true; skipBtn.style.display = "none"; };
+      while (jobs.some((j) => !j.done) && !skipRest) {
+        if (Date.now() > deadline) throw new Error("This is taking too long. Check your Magic Hour dashboard.");
+        // check quickly at first, then back off (Magic Hour recommends backoff), up to every 5 s
+        const wait = Math.min(5000, 2000 + round++ * 500);
+        for (let w = 0; w < wait && !skipRest; w += 250) await sleep(250);
+        if (skipRest) break;
+        // check every unfinished job at the same time (one by one was slow on phone networks)
+        await Promise.all(jobs.filter((x) => !x.done).map(async (j) => {
+          const type = j.kind === "edit" ? "&type=image" : j.kind === "voice" || j.kind === "music" ? "&type=audio" : "";
+          let s;
+          try { s = await api(`/api/status?id=${encodeURIComponent(j.id)}${type}`, key); }
+          catch (e) { j.row("checking again…"); return; }   // one hiccup on mobile data shouldn't end the run
+          if (j.done) return;
+          j.credits = s.credits_charged || j.credits_charged;
+          if (s.status === "complete" && s.url) {
+            j.done = true;
+            if (j.kind === "edit") {
+              // presenter photo ready: now make them talk
+              j.row(`done · ${j.credits} credits`, "ok");
+              await start("ugc", "Talking presenter", ugcBody({ image_url: s.url }));
+            } else if (j.kind === "voice" || j.kind === "music") {
+              j.row("downloading…");
+              try {
+                const buf = await loadAudio(s.url);
+                if (j.kind === "voice") sound.voiceLines[j.line].buf = buf; else sound.music = buf;
+                j.row(`done · ${j.credits} credits`, "ok");
+              }
+              catch (e) { j.row(e.message, "err"); }
+            } else {
+              j.row("downloading…"); j.clip = await loadVideo(s.url, j.kind === "ugc");
+              j.row(`done · ${j.credits} credits`, "ok");
+            }
+          } else if (s.status === "error" || s.status === "canceled") {
+            j.done = true; j.failed = true; j.row(s.error || s.status, "err");
+          } else j.row(s.status);
+        }));
+        setBar(0.1 + 0.6 * (jobs.filter((x) => x.done).length / Math.max(jobs.length, 1)));
+        // all scenes done but the presenter / voice / music still going: offer to go without them
+        const scenesDone = jobs.filter((j) => j.kind === "scene").every((j) => j.done) && jobs.some((j) => j.kind === "scene" && j.clip);
+        const waitingOn = [...new Set(jobs.filter((j) => !j.done && j.kind !== "scene").map((j) => j.label.replace(/ \(.*\)$| line \d+$/g, "").toLowerCase()))];
+        skipBtn.style.display = scenesDone && waitingOn.length ? "" : "none";
+        if (scenesDone && waitingOn.length) skipBtn.textContent = `Don't wait for the ${waitingOn.join(" and ")}: make the ads now`;
+      }
+      skipBtn.style.display = "none";
+      for (const j of jobs.filter((x) => !x.done)) {
+        j.done = true; j.skipped = true;
+        j.row("skipped (Magic Hour may still finish and charge it)", "err");
+        notes.push(`skipped the ${j.label.replace(/ \(.*\)$| line \d+$/g, "").toLowerCase()}`);
+      }
+      // talking presenter first, then the product scenes
+      const got = [...jobs.filter((j) => j.kind === "ugc" && j.clip), ...jobs.filter((j) => j.kind === "scene" && j.clip)];
+      scenes = got.map((j) => j.clip);
+      names = got.map((j) => j.label.replace(/^Scene · /, ""));
+      credits = jobs.reduce((s, j) => s + (j.failed ? 0 : (j.credits || 0)), 0);
+      if (!scenes.some((s) => !s.talking)) throw new Error("No scene clips were generated, so no ad could be made.");
+    }
+
+    if (musicSrc === "file" && musicFile) {
+      try { sound.music = await loadAudio(musicFile); } catch { notes.push("your music file couldn't be read (try an MP3)"); }
+    }
+    const noted = (word) => notes.some((n) => n.includes(word));   // e.g. already "skipped the voiceover"
+    const voGot = (sound.voiceLines || []).filter((l) => l.buf).length, voWant = (sound.voiceLines || []).length;
+    if (voOn && voGot < voWant && !noted("voiceover"))
+      notes.push(voGot ? `${voWant - voGot} voiceover line(s) didn't work, so those parts are silent` : "the voiceover didn't work (see the list above)");
+    if (musicSrc === "ai" && !demo && !sound.music && !noted("music")) notes.push("the AI music didn't work (see the list above)");
+
+    // editing: the story ad, then (optionally) one short ad per scene. Each plays while it records.
+    const makeSingles = $("singles").checked && scenes.length > 1;
+    const parts = 1 + (makeSingles ? scenes.length : 0), b0 = demo ? 0 : 0.7, bw = demo ? 1 : 0.3;
+    const stepBar = (k) => (p) => setBar(b0 + bw * (k + p) / parts);
+    // browsers pause drawing in background tabs, which would make the recording choppy
+    const KEEP_OPEN = " Keep this tab open and in front until it's done.";
+    setStatus((makeSingles ? `Editing ad 1 of ${parts}: the story ad (it plays while it records)…`
+      : "Editing your ad (it plays while it records)…") + KEEP_OPEN);
+    const ad = await renderStory(scenes, stepBar(0), null, sound);
+    const singles = [];
+    if (makeSingles) {
+      const uniq = (a) => a.filter((t, i) => t && a.indexOf(t) === i);
+      const hooks = uniq([val("problem"), ...options().problem]);
+      const bens = uniq([val("benefit"), ...options().benefit]);
+      for (const [i, s] of scenes.entries()) {
+        setStatus(`Editing ad ${i + 2} of ${parts}: short ad for ${names[i]}…` + KEEP_OPEN);
+        // the talking clip's captions are what the presenter says
+        const words = s.talking ? [script] : [hooks[i % hooks.length], bens[i % bens.length]];
+        // short ads keep the music (and the presenter's own voice) but not the full-length voiceover
+        const one = await renderStory([s], stepBar(i + 1), words, { music: sound.music });
+        if (one) singles.push({ ...one, name: names[i] });
+      }
+    }
+    setBar(1);
+    showResults(ad, scenes, credits, (performance.now() - t0) / 1000, demo, singles);
+    finishedOk = true;
+    if (ugcOn && !demo && !scenes[0].talking && !noted("presenter")) notes.unshift("the talking presenter didn't work (see the list above), so the ad starts with your scenes");
+    const noteText = notes.length ? ` Note: ${notes.join("; ")}.` : "";
+    setStatus(demo ? "Demo done. Add your API key for real AI motion" + (ugcOn ? " and the talking presenter." : ".") + noteText
+      : "Done! Download your ads below." + (scenes[0]?.talking || voGot ? " Check the people and what they say before posting." : "") + noteText,
+      !demo && notes.length > 0);
+  } catch (e) {
+    console.error(e);
+    setStatus(e.message || "Something went wrong.", true);
+  } finally {
+    busy = false; $("go").disabled = $("demo").disabled = false;
+    $("skipWait").style.display = "none";
+    keepAwake(false); tickRows(false);
+    finishedSignal(finishedOk);
+  }
+}
+$("go").onclick = () => generate(false);
+$("demo").onclick = () => generate(true);
+
+// ------------------------------------------------------------ editor (canvas)
+const XF = 0.4, HOLD = 2.4;
+const FONT = (px) => `900 ${Math.round(px * S)}px "Arial Black","Segoe UI Black",Impact,system-ui,sans-serif`;
+
+function richLines(text, maxW, px) {
+  ctx.font = FONT(px);
+  const words = []; let on = false;
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith("*")) on = true;
+    const w = tok.replace(/\*/g, "");
+    words.push({ w, hl: on || /\d/.test(w) });
+    if (tok.length > 1 && tok.endsWith("*")) on = false;
+  }
+  const lines = []; let cur = [], curW = 0; const sp = ctx.measureText(" ").width;
+  for (const wd of words) {
+    const ww = ctx.measureText(wd.w).width;
+    if (cur.length && curW + sp + ww > maxW) { lines.push(cur); cur = []; curW = 0; }
+    curW += (cur.length ? sp : 0) + ww; cur.push(wd);
+  }
+  if (cur.length) lines.push(cur);
+  return lines;
+}
+
+const CAP_TOP = 330, CAP_TALK = 1190;   // caption height on the 1920 frame: normal, and at chest level under a presenter's face
+// scale > 1 makes the caption "pop" (grown around its own middle)
+function drawCaption(text, alpha, dy, scale = 1, px = 92, top = CAP_TOP) {
+  const y0 = top * S + dy;
+  const lines = richLines(text, CW * 0.86, px);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = FONT(px); ctx.textBaseline = "top";
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(10, px / 6) * S; ctx.strokeStyle = "#000";
+  const sp = ctx.measureText(" ").width, lh = px * 1.18 * S;
+  // never let a pop (or one very long word) run off the sides
+  const widest = Math.max(1, ...lines.map((l) => l.reduce((s, w) => s + ctx.measureText(w.w).width, 0) + sp * (l.length - 1)));
+  scale = Math.min(scale, (CW * 0.94) / widest);
+  if (scale !== 1) {
+    const mid = y0 + (lines.length * lh) / 2;
+    ctx.translate(CW / 2, mid); ctx.scale(scale, scale); ctx.translate(-CW / 2, -mid);
+  }
+  lines.forEach((line, i) => {
+    const total = line.reduce((s, w) => s + ctx.measureText(w.w).width, 0) + sp * (line.length - 1);
+    let x = (CW - total) / 2;
+    for (const w of line) {
+      ctx.strokeText(w.w, x, y0 + i * lh);
+      ctx.fillStyle = w.hl ? ACCENT : "#fff"; ctx.fillText(w.w, x, y0 + i * lh);
+      x += ctx.measureText(w.w).width + sp;
+    }
+  });
+  ctx.restore();
+}
+
+function wrapPlain(text, maxW) {
+  const out = []; let cur = "";
+  for (const w of text.split(/\s+/)) {
+    const t = cur ? cur + " " + w : w;
+    if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+// 0 -> 1 with a little overshoot ("back" easing), for pop-in animations
+const popIn = (x) => { x = Math.max(0, Math.min(1, x)); const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+function scaleAround(cx, cy, k) { ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-cx, -cy); }
+
+// `age` = seconds since the card appeared; null draws it still (for the live preview)
+function drawEndCard(alpha, product, cta, offer, age = null) {
+  const anim = age !== null && STYLE === "punchy";
+  const pop = (delay) => (anim ? popIn((age - delay) / 0.35) : 1);
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, CW, CH);
+  ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+  let y = 640 * S;
+  ctx.font = FONT(104); ctx.lineWidth = 12 * S; ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
+  const nameLines = wrapPlain(product, CW * 0.85);
+  ctx.save(); scaleAround(CW / 2, y + nameLines.length * 62 * S, Math.max(0.01, pop(0)));
+  for (const l of nameLines) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 124 * S; }
+  ctx.restore();
+  if (offer) {
+    y += 30 * S; ctx.font = FONT(64); ctx.fillStyle = ACCENT; ctx.lineWidth = 8 * S;
+    ctx.save(); scaleAround(CW / 2, y + 40 * S, Math.max(0.01, pop(0.12)));
+    for (const l of wrapPlain(offer.replace(/\*/g, ""), CW * 0.85)) { ctx.strokeText(l, CW / 2, y); ctx.fillText(l, CW / 2, y); y += 80 * S; }
+    ctx.restore();
+  }
+  y += 70 * S;
+  ctx.font = FONT(68); const label = cta.replace(/\*/g, "").toUpperCase();
+  const bw = Math.max(ctx.measureText(label).width + 140 * S, 560 * S), bh = 150 * S;
+  // button pops in, then gently pulses to pull the eye
+  const pulse = anim && age > 0.6 ? 1 + 0.045 * Math.sin((age - 0.6) * 7) : 1;
+  ctx.save(); scaleAround(CW / 2, y + bh / 2, Math.max(0.01, pop(0.25)) * pulse);
+  ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.roundRect((CW - bw) / 2, y, bw, bh, bh / 2); ctx.fill();
+  ctx.fillStyle = "#141414"; ctx.textBaseline = "middle"; ctx.fillText(label, CW / 2, y + bh / 2 + 4 * S);
+  ctx.restore();
+  const site = val("site").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  if (site) {
+    ctx.font = FONT(48); ctx.textBaseline = "top"; ctx.lineWidth = 8 * S; ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
+    ctx.strokeText(site, CW / 2, y + bh + 40 * S); ctx.fillText(site, CW / 2, y + bh + 40 * S);
+  }
+  ctx.font = `600 ${Math.round(30 * S)}px system-ui,sans-serif`; ctx.fillStyle = "rgba(255,255,255,.8)";
+  ctx.fillText("Made with the Magic Hour API", CW / 2, 1820 * S);
+  ctx.restore();
+}
+
+// Soft blur that's fast on phones: halve the frame step by step, then double it back up. One big jump
+// (the old way) left visible blocks; every small step smooths the picture a little more.
+const blurSteps = [[180, 320], [90, 160], [45, 80], [23, 40], [12, 20]].map(([w, h]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  return { c, g, w, h };
+});
+function blurred(src, w, h) {
+  const a = blurSteps[0], k = Math.max(a.w / w, a.h / h);
+  a.g.drawImage(src, (a.w - w * k) / 2, (a.h - h * k) / 2, w * k, h * k);
+  for (let i = 1; i < blurSteps.length; i++) blurSteps[i].g.drawImage(blurSteps[i - 1].c, 0, 0, blurSteps[i].w, blurSteps[i].h);
+  for (let i = blurSteps.length - 2; i >= 0; i--) blurSteps[i].g.drawImage(blurSteps[i + 1].c, 0, 0, blurSteps[i].w, blurSteps[i].h);
+  return a.c;
+}
+
+// ox/oy shift the framing (fraction of the frame) when zoomed in
+function drawCover(src, alpha, zoom = 1, ox = 0, oy = 0) {
+  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
+  if (!w || !h) return;
+  if (w / h > 0.75) {
+    // Wide photo/clip (e.g. a printer shot in landscape): filling the tall frame would cut off its sides.
+    // Show the whole thing fitted to the width, over a blurred, darkened copy of itself.
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(blurred(src, w, h), -CW * 0.05, -CH * 0.05, CW * 1.1, CH * 1.1);
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, CW, CH);
+    // gentler zoom here, and a little margin, so zoom punches never push the product's edges out
+    const z = 1 + (zoom - 1) * 0.5, k = (CW * 0.94 / w) * z, dw = w * k, dh = h * k;
+    // low enough that captions sit above it, but never off the bottom
+    const y0 = Math.min(Math.max(CH * 0.56 - dh / 2, CH * 0.34), CH * 0.98 - dh);
+    const x = (CW - dw) / 2 + ox * CW * 0.5, y = y0 + oy * CH * 0.5;
+    ctx.drawImage(src, x, y, dw, dh);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  const k = Math.max(CW / w, CH / h) * zoom, dw = w * k, dh = h * k;
+  const mx = (dw - CW) / 2, my = (dh - CH) / 2;   // keep the shift inside the picture
+  const x = (CW - dw) / 2 + Math.max(-mx, Math.min(mx, ox * CW)), y = (CH - dh) / 2 + Math.max(-my, Math.min(my, oy * CH));
+  ctx.globalAlpha = alpha; ctx.drawImage(src, x, y, dw, dh); ctx.globalAlpha = 1;
+}
+
+// Split a caption into 1-3 word chunks for word-by-word pop captions (keeps *highlights*).
+function chunkCaption(text) {
+  const words = []; let on = false;
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith("*")) on = true;
+    const w = tok.replace(/\*/g, "");
+    words.push((on ? `*${w}*` : w));
+    if (tok.length > 1 && tok.endsWith("*")) on = false;
+  }
+  const out = []; let cur = [];
+  for (const w of words) {
+    cur.push(w);
+    const plain = w.replace(/\*/g, "");
+    if (cur.length === 3 || /[.!?,:]$/.test(plain) || (cur.length === 2 && plain.length > 7)) { out.push(cur.join(" ")); cur = []; }
+  }
+  if (cur.length) out.push(cur.join(" "));
+  return out;
+}
+
+function pickMime(withAudio = false) {
+  const list = withAudio
+    ? ["video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  for (const m of list)
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+
+// `custom` = caption lines to use instead of the story's (for the short per-scene ads)
+// sound = { voice: AudioBuffer, music: AudioBuffer } (both optional)
+async function renderStory(scenes, onProgress, custom = null, sound = {}) {
+  $("empty").style.display = "none";
+  const product = val("product"), cta = val("cta") || "Shop now", offer = val("offer");
+  // Punchy: clips play faster, hard cuts instead of slow crossfades, a shorter end card.
+  const P = STYLE === "punchy", SPEED = P ? 1.25 : 1, xf = P ? 0.12 : XF, hold = P ? 2.0 : HOLD;
+  const speedOf = (s) => (s.talking ? 1 : SPEED);   // never speed up someone talking
+  const durs = scenes.map((s) => s.dur / speedOf(s));
+  const starts = []; let acc = 0;
+  scenes.forEach((s, i) => { starts.push(acc); acc += durs[i] - (i < scenes.length - 1 ? xf : 0); });
+  // ---- voiceover plan: one recorded line per scene, each starting with its scene (never before), and the
+  // captions show the same words, timed to the speech. The last line (the call to action) plays on the end card.
+  const vl = (sound.voiceLines || []).filter((l) => l?.buf);
+  const voicePlan = [];   // { buf, text, at, end, cta }
+  let total, endStart, caps;
+  if (vl.length) {
+    const talkFirst = !!scenes[0]?.talking;
+    const body = vl.length > 1 ? vl.slice(0, -1) : vl, ctaLine = vl.length > 1 ? vl.at(-1) : null;
+    let t = talkFirst ? (scenes.length > 1 ? starts[1] + 0.3 : durs[0] + 0.25) : 0.2;   // after the presenter
+    body.forEach((l, i) => {
+      const k = (talkFirst ? 1 : 0) + i;   // the scene this line belongs to
+      const at = Math.max(t, k < scenes.length ? starts[k] + (k ? 0.2 : 0.1) : t);   // wait for its scene (or the previous line)
+      voicePlan.push({ buf: l.buf, text: l.text, at, end: at + l.buf.duration });
+      t = at + l.buf.duration + 0.25;
+    });
+    endStart = Math.max(acc - 0.3, t - 0.1);   // the end card waits for the last scene line to finish
+    if (ctaLine) voicePlan.push({ buf: ctaLine.buf, text: ctaLine.text, at: endStart + 0.35, end: endStart + 0.35 + ctaLine.buf.duration, cta: true });
+    total = Math.max(endStart + 0.3 + hold, voicePlan.at(-1).end + 0.6);
+    caps = [];
+    if (talkFirst) {
+      const b = (scenes.length > 1 ? starts[1] : endStart) - 0.05;
+      caps.push({ text: val("ugcScript"), a: 0.1, b, chunks: chunkCaption(val("ugcScript")), talk: true });
+    }
+    const said = voicePlan.filter((v) => !v.cta);
+    said.forEach((v, i) => {
+      const next = said[i + 1]?.at ?? endStart;
+      // words pop in while they're spoken (sp = speaking time), then the last bit stays until the next line
+      caps.push({ text: v.text, a: v.at, b: Math.max(v.at + 0.6, Math.min(next, endStart) - 0.05), sp: v.buf.duration, chunks: chunkCaption(v.text) });
+    });
+  } else {
+    total = acc + hold; endStart = total - hold - 0.3;
+    let lines = custom;
+    if (!lines) {
+      // with a talking presenter first, their words caption the first scene and the hook isn't repeated
+      lines = scenes[0]?.talking ? [val("ugcScript"), val("benefit")] : [val("problem"), val("benefit")];
+      if (val("proof")) lines.push(val("proof"));
+      lines.push(...options().benefit.filter((t) => t !== val("benefit")));
+    }
+    const spans = scenes.length === 1 && lines.length === 1 ? [[0.1, endStart]]
+      : scenes.length === 1
+      ? [[0.1, Math.min(2.6, endStart / 2)], [Math.min(2.6, endStart / 2), endStart]]
+      : starts.map((s, i) => [s + (i ? 0.25 : 0.1), i + 1 < starts.length ? starts[i + 1] : endStart]);
+    caps = spans.filter(([a, b]) => b - a >= 0.8).map(([a, b], i) => {
+      const text = lines[i] || lines.at(-1);
+      const talk = !!scenes[0]?.talking && a < starts[0] + durs[0] - 0.2;   // on screen during the presenter's scene
+      return { text, a, b: b - 0.05, chunks: chunkCaption(text), talk };
+    });
+  }
+
+  // ---- sound mixer: presenter + voiceover + music -> master -> recording (and your speakers, so you hear it)
+  const talkers = scenes.filter((s) => s.talking && s.type === "video");
+  let dest = null, master = null;
+  const sources = [];
+  if (AC && (talkers.length || voicePlan.length || sound.music)) {
+    dest = AC.createMediaStreamDestination();
+    master = AC.createGain(); master.connect(dest); master.connect(AC.destination);
+    if (talkers.length) {
+      const pres = AC.createGain(); pres.gain.value = vol("volPres"); pres.connect(master);
+      for (const s of talkers) {
+        s._node ||= AC.createMediaElementSource(s.el);   // allowed only once per element, so keep it
+        s._node.disconnect(); s._node.connect(pres);
+      }
+    }
+  }
+  // when someone is talking (presenter scenes, voiceover), so the music can dip under them
+  const speech = [];
+  scenes.forEach((s, i) => { if (s.talking) speech.push([starts[i], starts[i] + durs[i]]); });
+  for (const v of voicePlan) speech.push([v.at, v.end]);
+  speech.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of speech) { const last = merged.at(-1); if (last && r[0] <= last[1] + 0.3) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  function startSound() {   // called at the same moment the video timeline starts
+    if (!master) return;
+    const now = AC.currentTime;
+    if (voicePlan.length) {
+      const g = AC.createGain(); g.gain.value = vol("volVoice"); g.connect(master);
+      for (const v of voicePlan) {
+        const src = AC.createBufferSource();
+        src.buffer = v.buf; src.connect(g); src.start(now + v.at); sources.push(src);
+      }
+    }
+    if (sound.music) {
+      const src = AC.createBufferSource(), g = AC.createGain(), base = vol("volMusic");
+      src.buffer = sound.music; src.loop = true;
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(base, now + 0.4);   // fade in
+      if ($("duck").checked) for (const [a, b] of merged) {
+        g.gain.setTargetAtTime(base * 0.28, now + Math.max(0.4, a - 0.15), 0.08);       // dip under speech
+        g.gain.setTargetAtTime(base, now + b + 0.1, 0.25);
+      }
+      g.gain.setTargetAtTime(0, now + Math.max(0.5, total - 1.0), 0.3);                 // fade out at the end
+      src.connect(g).connect(master); src.start(now); src.stop(now + total + 0.2); sources.push(src);
+    }
+  }
+  const mime = pickMime(!!dest);
+  const stream = canvas.captureStream(30);
+  if (dest) dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 }) : null;
+  const chunks = [];
+  if (rec) { rec.ondataavailable = (e) => e.data.size && chunks.push(e.data); rec.start(250); }
+
+  scenes.forEach((s) => {
+    if (s.type === "video") { s.el.pause(); s.el.currentTime = 0; s.el.playbackRate = speedOf(s); s._started = false; }
+  });
+
+  await new Promise((resolve) => {
+    const t0 = performance.now();
+    startSound();
+    const frame = () => {
+      const t = (performance.now() - t0) / 1000;
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
+      scenes.forEach((s, i) => {
+        const local = t - starts[i];
+        if (local < 0) return;
+        const next = starts[i + 1];
+        if (next !== undefined && t > next + xf) return;            // fully covered by next scene
+        const src = s.type === "video" ? s.el : s.img;
+        if (s.type === "video" && !s._started) { s._started = true; s.el.play().catch(() => {}); }
+        if (P) {
+          // hard cut in, landing with a zoom punch; then a slow push with jump-cut punch-ins
+          const land = local < 0.3 ? 1 + 0.22 * (1 - local / 0.3) ** 2 : 1;
+          const punched = Math.floor(local / 1.3) % 2 === 1;
+          const zoom = (1 + 0.03 * local + (s.type === "image" ? 0.08 * local / durs[i] : 0)) * (punched ? 1.14 : 1) * land;
+          const side = i % 2 ? 1 : -1;
+          drawCover(src, 1, zoom, punched ? side * 0.035 : 0, punched ? -0.02 : 0);
+        } else {
+          const alpha = i > 0 ? Math.min(1, local / xf) : 1;
+          drawCover(src, alpha, s.type === "video" ? 1 : 1 + 0.15 * Math.min(local, durs[i]) / durs[i]);
+        }
+      });
+      // white flash right after each cut
+      if (P) for (const st of starts.slice(1)) {
+        const k = (t - st) / 0.14;
+        if (k >= 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - k)})`; ctx.fillRect(0, 0, CW, CH); }
+      }
+      for (const c of caps) {
+        if (t < c.a || t > c.b) continue;
+        const top = c.talk ? CAP_TALK : CAP_TOP;   // don't cover the presenter's face
+        if (P) {
+          // word-by-word: each 1-3 word chunk pops in big, then settles
+          // with a voiceover, words pop in at speaking pace (c.sp); the last chunk then stays on screen
+          const speak = c.sp ? Math.min(c.b - c.a, c.sp) : c.b - c.a;
+          if (c.sp && t > c.a + speak + 0.15) {   // line fully spoken: show it whole until the next one
+            drawCaption(c.text, Math.min(1, (c.b - t) / 0.15), 0, 1, 76, top);
+            continue;
+          }
+          const per = speak / c.chunks.length, n = Math.min(c.chunks.length - 1, Math.floor((t - c.a) / per));
+          const age = t - (c.a + n * per);
+          const scale = age < 0.14 ? 1.35 - 0.35 * (age / 0.14) : 1;
+          const fout = n === c.chunks.length - 1 ? Math.min(1, (c.b - t) / 0.15) : 1;
+          drawCaption(c.chunks[n], fout, 0, scale, c.talk ? 78 : 118, top);
+        } else {
+          const fin = Math.min(1, (t - c.a) / 0.25), fout = Math.min(1, (c.b - t) / 0.25);
+          const slide = t - c.a < 0.3 ? 60 * S * (1 - (t - c.a) / 0.3) : 0;
+          drawCaption(c.text, Math.min(fin, fout), slide, 1, c.talk ? 76 : 92, top);
+        }
+      }
+      if (t >= endStart) drawEndCard(Math.min(1, (t - endStart) / (P ? 0.15 : 0.25)), product, cta, offer, t - endStart);
+      onProgress(Math.min(1, t / total));
+      if (t < total) requestAnimationFrame(frame); else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+
+  talkers.forEach((s) => s.el.pause());
+  const cleanup = () => {
+    sources.forEach((s) => { try { s.stop(); } catch {} });
+    talkers.forEach((s) => s._node?.disconnect());
+    master?.disconnect();
+  };
+  if (!rec) { cleanup(); return null; }
+  await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  cleanup();
+  const type = mime.split(";")[0];
+  return { blob: new Blob(chunks, { type }), ext: type === "video/mp4" ? "mp4" : "webm", seconds: total };
+}
+
+function showResults(ad, scenes, credits, secs, demo, singles = []) {
+  const d = $("downloads"); d.innerHTML = ""; d.style.display = "flex";
+  const slug = (val("product") || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (ad) {
+    const a = document.createElement("a");
+    a.className = "dl-main"; a.href = URL.createObjectURL(ad.blob);
+    a.download = `${slug}-ad.${ad.ext}`; a.textContent = `Download story ad (${ad.ext.toUpperCase()})`;
+    d.appendChild(a);
+  } else {
+    d.insertAdjacentHTML("beforeend", `<div class="hint">Your browser can't record video. Try Chrome or Edge.</div>`);
+  }
+  singles.forEach((s, i) => {
+    const a = document.createElement("a");
+    a.className = "dl-main"; a.style.background = "#2a2510"; a.style.color = "var(--accent)";
+    a.href = URL.createObjectURL(s.blob); a.download = `${slug}-short-${i + 1}.${s.ext}`;
+    a.textContent = `Short ad ${i + 1} · ${s.name}`; d.appendChild(a);
+  });
+  scenes.forEach((s, i) => {
+    if (s.type !== "video") return;
+    const a = document.createElement("a");
+    a.className = "ghost small"; a.style.borderRadius = "10px"; a.style.color = "var(--text)";
+    a.href = URL.createObjectURL(s.blob); a.download = `${slug}-clip-${i + 1}.mp4`;
+    a.textContent = `Raw Magic Hour clip ${i + 1}`; d.appendChild(a);
+  });
+  const st = $("stats"); st.style.display = "block";
+  const nAds = (ad ? 1 : 0) + singles.length;
+  st.innerHTML = demo
+    ? `<b>Demo</b>: ${nAds} ad${nAds === 1 ? "" : "s"} from ${scenes.length} scenes, 0 credits. Real runs use Magic Hour for the motion.`
+    : `<b>${photos.length} photo${photos.length === 1 ? "" : "s"} → ${nAds} ad${nAds === 1 ? "" : "s"}</b><br>${credits} Magic Hour credits · ${(secs / 60).toFixed(1)} min total`;
+  if (ad && ad.ext === "webm") d.insertAdjacentHTML("beforeend",
+    `<div class="hint">Your browser saved a WEBM file. TikTok and Instagram accept it, or convert it to MP4 if needed.</div>`);
+}
+</script>
+</body>
+</html>

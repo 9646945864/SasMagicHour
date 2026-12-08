@@ -1,4 +1,24 @@
-# Photo to Ads (web app)
+# AdLab (web app)
+
+Three pages, all using the visitor's own [Magic Hour API](https://magichour.ai/api) key:
+
+| Page | File | What it is |
+|---|---|---|
+| `/` | `index.html` | homepage with links to both tools |
+| `/ads` | `ads.html` | **Photo to Ads**: one product photo becomes several vertical video ads (below) |
+| `/compare` | `compare.html` | **Model Arena**: the same photo and prompt on several video models at once, compared on cost, speed and quality |
+
+## Model Arena
+
+Pick up to all 15 Magic Hour image-to-video models, a shot (or your own prompt), a resolution and a length. Every model gets the same photo and prompt at the same moment, so the results are comparable.
+
+- **Cost:** a list-price estimate before you run (rates from Magic Hour's [models and credit costs](https://docs.magichour.ai/api-reference/models)), then the real charge read from each finished clip. The leaderboard compares models as credits per 5 seconds, because some models can't make every length (Veo: 4, 6 or 8 s; Kling 2.6: 5 or 10 s), and the closest length is used.
+- **Speed:** time from sending to a finished clip, including Magic Hour's queue.
+- **Quality:** you rate each clip 1 to 5 for product accuracy, motion and how ready it is to use as an ad. Average 4 or more is **Good for ads**, 3 to 3.9 **Usable**, under 3 **Not good**; a model that fails half its clips or more is **Unreliable**.
+
+Results are kept in the browser (localStorage), never on the server, and can be downloaded as CSV. Model prices and limits live in `api/_models.js`; update it when Magic Hour changes them.
+
+## Photo to Ads
 
 Drop one photo, describe what you sell, paste **your own** [Magic Hour API](https://magichour.ai/api) key, and get several vertical video ads in your browser:
 
@@ -52,7 +72,7 @@ This folder is the whole app (no build step, no dependencies).
 
 1. Put this folder in your GitHub repo as `web/`.
 2. In Vercel → your project → **Settings → Build and Deployment → Root Directory**, set it to `web`, then save.
-3. Redeploy. Vercel serves `index.html` and turns `api/*.js` into functions automatically.
+3. Redeploy. Vercel serves the pages (`cleanUrls` turns `ads.html` into `/ads`) and turns `api/*.js` into functions automatically.
 
 ### AI form filling (optional)
 
@@ -86,8 +106,13 @@ On Windows PowerShell, use `$env:MH_MOCK=1; node dev.mjs` for mock mode.
 
 | File | What it does |
 |---|---|
-| `index.html` | the whole UI plus the in-browser video editor |
+| `index.html` | homepage |
+| `ads.html` | Photo to Ads: the whole UI plus the in-browser video editor |
+| `compare.html` | Model Arena: runs the comparison, rating and leaderboard |
+| `site.css` | shared look for the homepage and Model Arena |
 | `api/_mh.js` | shared Magic Hour helpers and error messages |
+| `api/_models.js` | every video model's credit rates, allowed lengths and end-frame support |
+| `api/models.js` | serves that model list to the pages |
 | `api/upload.js` | uploads the photo to Magic Hour |
 | `api/create.js` | starts one Magic Hour job: image-to-video scene, AI Image Editor (presenter photo), AI UGC Ad (talking presenter), AI Voice Generator (voiceover), or AI Music Generator |
 | `api/status.js` | checks a video, image or audio job and returns the download URL |
@@ -95,6 +120,6 @@ On Windows PowerShell, use `$env:MH_MOCK=1; node dev.mjs` for mock mode.
 | `api/video.js` | serves finished clips from this site so the browser can edit them |
 | `api/suggest.js` | asks Gemini to fill in the form from the photo (uses `GEMINI_API_KEY`) |
 | `dev.mjs` | local server, with an optional fake Magic Hour backend |
-| `vercel.json` | gives the functions up to 60 seconds |
+| `vercel.json` | clean page URLs, up to 60 seconds for functions, and the security headers |
 
 Built with the [Magic Hour API](https://magichour.ai/api) · MIT license

@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Arena</title>
+<meta name="claude:search" content="Model Arena sends one product photo and one prompt to several AI video models at once, then compares what each clip cost, how long it took and how good it looks for an ad. You rate each clip, and a leaderboard keeps score across tests. It looks like a dark comparison board with a price chart and a row of phone-shaped video results, like a benchmark or side-by-side test.">
+<meta name="description" content="Run one prompt on several AI video models and compare cost, speed and quality for video ads.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ffd60a%22/><path d=%22M24 72V44M44 72V28M64 72V52M80 72V36%22 stroke=%22%23141414%22 stroke-width=%2210%22 stroke-linecap=%22round%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Sora:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="/site.css">
+<style>
+/* VOICE work: a side-by-side test bench
+   IDEA a lab bench lineup: the same shot on every model, scored like a product test
+   PICTURE the price/speed/quality bar chart beside the setup, then the clips in a row of phones
+   COLOUR site dark ground, yellow for the selected models and the lead series, green/amber/red verdicts
+   TYPE Sora + Lato (site)
+   LAYOUT laptop: setup left, chart right, results and leaderboard full width; phone: title, chart, setup */
+.head{padding-block:40px 8px}
+.head h1{font-size:clamp(36px,5.4vw,56px);font-weight:800}
+.head p{max-width:640px;font-size:18px;color:var(--muted);margin:12px 0 0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;align-items:start;margin-top:24px}
+@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.chartbox{order:-1;position:static!important}}
+.panel h2{font-size:20px;margin-bottom:4px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center;cursor:pointer;margin-top:12px}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop img{width:72px;height:72px;object-fit:cover;border-radius:10px;display:none}
+.drop.has img{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--text);margin-top:14px;cursor:pointer}
+.check input{width:auto;margin-top:5px;accent-color:var(--accent)}
+.models{display:grid;gap:6px;margin-top:8px;max-height:430px;overflow:auto;padding-right:4px}
+.m{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--well);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.m:has(input:checked){border-color:var(--accent)}
+.m.off{opacity:.45;cursor:not-allowed}
+.m input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.m b{font-weight:700}
+.m small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
+.m .cost{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;text-align:right}
+.m .cost small{font-weight:400;display:inline}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:1px;background:#22301f;color:var(--ok)}
+.total{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.total b{font-size:20px;font-family:var(--head)}
+.keyrow{display:flex;gap:8px}
+.go{width:100%;margin-top:14px;font-size:17px;padding:14px}
+#msg{min-height:22px;margin-top:10px;font-size:14px;color:var(--muted)}
+#msg.err{color:var(--err)}
+
+.chartbox{position:sticky;top:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(96px,150px) minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:14px}
+.bar .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.bar.sel .name{color:var(--text);font-weight:700}
+.track{height:18px;background:#1c1c23;border-radius:5px;overflow:hidden}
+.fill{height:100%;background:#3b3b48;border-radius:5px;transition:width .4s}
+.bar.sel .fill{background:var(--accent)}
+.bar .v{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:6.5em;text-align:right}
+.empty{color:var(--muted);padding:26px 4px;text-align:center}
+.cap{color:var(--muted);font-size:13px;margin:14px 0 0}
+
+.sec{margin-top:44px}
+.sec-h{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sec-h h2{font-size:clamp(24px,3vw,30px)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.screen{aspect-ratio:9/16;background:#050507;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:12px;position:relative}
+.screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.card .body{padding:12px 14px 14px;display:grid;gap:8px}
+.card h3{font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--muted)}
+.stats b{display:block;color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
+.state{font-size:13px;color:var(--muted)}
+.state.err{color:var(--err)}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;font-size:13px}
+.stars{display:flex;gap:3px}
+.stars button{width:28px;height:28px;padding:0;border-radius:7px;background:#1f1f27;color:var(--muted);border:1px solid var(--line);font-size:13px}
+.stars button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.verdict{display:inline-block;font-weight:800;font-size:13px;border-radius:999px;padding:2px 10px;width:max-content}
+.v-good{background:#163626;color:var(--ok)}.v-ok{background:#3a2d10;color:var(--mid)}.v-bad{background:#3a1717;color:var(--err)}.v-none{background:#22222a;color:var(--muted)}
+
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
+th[aria-sort]{color:var(--text)}
+td.n{font-variant-numeric:tabular-nums;text-align:right}
+th.n{text-align:right}
+tr:last-child td{border-bottom:0}
+@media (max-width:600px){.row2{grid-template-columns:1fr}table{font-size:13px}th,td{padding:8px 6px}.bar{grid-template-columns:minmax(80px,110px) minmax(0,1fr) max-content}}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/">Ad<i>Lab</i></a>
+  <a class="link" href="/">Home</a>
+  <a class="link" href="/ads">Photo to Ads</a>
+  <a class="link" href="/compare" aria-current="page">Model Arena</a>
+</div></nav>
+
+<main class="wrap">
+  <header class="head">
+    <h1>Model Arena</h1>
+    <p>Send the same photo and prompt to several AI video models at once. See what each clip cost and how long it took, rate how it looks as an ad, and build a leaderboard of the models worth paying for.</p>
+  </header>
+
+  <div class="top">
+    <section class="panel" aria-labelledby="setup-h">
+      <h2 id="setup-h">Set up a test</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a product photo">
+        <img id="thumb" alt="Your photo">
+        <div><b>Drop a product photo</b> or click to choose<div class="muted small">Every model gets this exact photo, so the test is fair.</div></div>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+
+      <label><b>Shot</b> <span class="small">the same prompt goes to every model</span></label>
+      <div class="chips" id="shots"></div>
+      <textarea id="prompt" rows="3" aria-label="Prompt"></textarea>
+
+      <div class="row2">
+        <div><label for="res"><b>Resolution</b></label>
+          <select id="res"><option>480p</option><option selected>720p</option><option>1080p</option></select></div>
+        <div><label for="secs"><b>Length</b></label>
+          <select id="secs"><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="endFrame" checked> <span>Keep the product accurate <span class="muted small">(start and end each clip on your photo, where the model supports it)</span></span></label>
+
+      <label><b>Models</b> <span class="small" id="modelHint"></span></label>
+      <div class="models" id="models"></div>
+      <div class="total"><span class="muted">Estimated cost</span><b id="total">0 credits</b></div>
+      <div class="muted small" id="totalNote">List prices from Magic Hour. The real charge for each clip is recorded when it finishes.</div>
+
+      <label for="key"><b>Your Magic Hour API key</b></label>
+      <div class="keyrow">
+        <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn-ghost" id="showkey">Show</button>
+      </div>
+      <div class="muted small">Used only to send this test to Magic Hour; never saved. <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get a key</a>. Results stay in this browser.</div>
+      <button class="btn-primary go" id="go">Run the test</button>
+      <div id="msg" role="status"></div>
+    </section>
+
+    <section class="panel chartbox" aria-labelledby="chart-h">
+      <h2 id="chart-h">Price of one clip</h2>
+      <div class="muted small" id="chartSub"></div>
+      <div class="tabs" role="tablist" aria-label="Compare by">
+        <button class="chip" data-m="price" aria-pressed="true">Price</button>
+        <button class="chip" data-m="speed" aria-pressed="false">Speed</button>
+        <button class="chip" data-m="quality" aria-pressed="false">Ad quality</button>
+      </div>
+      <div class="bars" id="bars"></div>
+      <p class="cap" id="chartCap"></p>
+    </section>
+  </div>
+
+  <section class="sec" aria-labelledby="run-h" id="runSec" hidden>
+    <div class="sec-h"><h2 id="run-h">This test</h2><button class="btn-ghost" id="playAll" type="button">Play all together</button></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="lb-h">
+    <div class="sec-h">
+      <div><h2 id="lb-h">Leaderboard</h2><div class="muted small" id="lbSub"></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-ghost" id="csv" type="button">Download CSV</button><button class="btn-ghost" id="clear" type="button">Clear history</button></div>
+    </div>
+    <div class="scroll"><table id="lb"><thead><tr></tr></thead><tbody></tbody></table></div>
+    <p class="cap">Good for ads: average rating of 4 or more. Usable: 3 to 3.9. Not good: under 3. Unreliable: half or more of its clips failed. Speed includes time waiting in Magic Hour's queue.</p>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><span>Built with the Magic Hour API. Not affiliated with Magic Hour.</span><span>Your key and photos are only sent to Magic Hour, for your test.</span></div></footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const STORE = "adlab.arena.v1";
+const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. No added text.";
+const SHOTS = {
+  "Hero push-in": "Slow, smooth camera push-in toward the product, soft studio lighting, clean premium commercial look.",
+  "Gentle turn": "The product turns slightly, about 15 degrees and back, front always facing the camera, moving studio highlights.",
+  "Lifestyle": "The product in a bright real-life setting where it is naturally used, warm sunlight shifting across it as the camera glides a little closer.",
+  "Light reveal": "The scene starts dark, then a sweep of light reveals the product as the camera pushes in, cinematic and high contrast.",
+};
+let MODELS = {}, photo = null, busy = false, metric = "price", run = null;
+let sel = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "veo3.1-lite"]);
+let hist = load();
+
+function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { runs: [] }; } catch { return { runs: [] }; } }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(hist)); } catch {} }
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmtS = (s) => s == null ? "–" : s < 90 ? Math.round(s) + " s" : (s / 60).toFixed(1) + " min";
+const res = () => $("res").value, want = () => Number($("secs").value);
+
+// same rule as the server: the closest length each model accepts
+function fit(id, w) {
+  const d = MODELS[id].dur;
+  if (!Array.isArray(d)) return Math.min(Math.max(w, d.min), d.max);
+  return d.reduce((b, v) => (Math.abs(v - w) < Math.abs(b - w) ? v : b), d[0]);
+}
+const est = (id) => MODELS[id].rate[res()] ? MODELS[id].rate[res()] * fit(id, want()) : null;
+
+// ---------- setup
+function renderShots() {
+  const box = $("shots"); box.innerHTML = "";
+  for (const name of [...Object.keys(SHOTS), "Custom"]) {
+    const b = el("button", "chip", name); b.type = "button";
+    b.setAttribute("aria-pressed", String(name === $("prompt").dataset.shot));
+    b.onclick = () => { if (name !== "Custom") $("prompt").value = SHOTS[name]; else $("prompt").focus(); $("prompt").dataset.shot = name; renderShots(); };
+    box.appendChild(b);
+  }
+}
+function renderModels() {
+  const box = $("models"); box.innerHTML = "";
+  let total = 0, n = 0;
+  for (const [id, m] of Object.entries(MODELS)) {
+    const c = est(id), on = sel.has(id) && c != null;
+    const row = el("label", "m" + (c == null ? " off" : ""));
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.disabled = c == null;
+    cb.onchange = () => { cb.checked ? sel.add(id) : sel.delete(id); renderModels(); drawChart(); };
+    const mid = el("span"); const b = el("b", "", m.name); mid.append(b);
+    if (m.free) b.append(el("span", "tag", "free plan"));
+    const sec = c == null ? "" : fit(id, want());
+    mid.append(el("small", "", m.note + (sec && sec !== want() ? ` · runs ${sec} s` : "")));
+    const cost = el("span", "cost", c == null ? "–" : c.toLocaleString());
+    cost.append(el("small", "", c == null ? ` no ${res()}` : " cr"));
+    row.append(cb, mid, cost); box.appendChild(row);
+    if (on) { total += c; n++; }
+  }
+  $("total").textContent = `${total.toLocaleString()} credits`;
+  $("modelHint").textContent = `${n} picked`;
+  $("go").textContent = n ? `Run the test on ${n} model${n > 1 ? "s" : ""}` : "Pick at least one model";
+  $("go").disabled = busy || !n;
+}
+["res", "secs"].forEach((id) => $(id).addEventListener("change", () => { renderModels(); drawChart(); }));
+$("showkey").onclick = () => { const k = $("key"); k.type = k.type === "password" ? "text" : "password"; $("showkey").textContent = k.type === "password" ? "Show" : "Hide"; };
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) setPhoto(e.dataTransfer.files[0]); };
+$("file").onchange = (e) => e.target.files[0] && setPhoto(e.target.files[0]);
+async function setPhoto(file) {
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+    const k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    photo = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+    $("thumb").src = URL.createObjectURL(photo); drop.classList.add("has"); say("");
+  } catch { say("Couldn't open that picture. Try a JPG or a screenshot of it.", true); }
+}
+function say(t, err = false) { $("msg").textContent = t; $("msg").className = err ? "err" : ""; }
+
+// ---------- scores across every test in this browser
+function stats() {
+  const by = {};
+  for (const r of hist.runs) for (const x of r.results) {
+    const s = (by[x.model] ||= { model: x.model, runs: 0, fails: 0, secs: [], cps: [], q: [] });
+    s.runs++;
+    if (x.status !== "complete") { s.fails++; continue; }
+    if (x.renderSec != null) s.secs.push(x.renderSec);
+    if (x.credits && x.seconds) s.cps.push(x.credits / x.seconds);
+    const rs = Object.values(x.ratings || {}).filter(Boolean);
+    if (rs.length === 3) s.q.push(rs.reduce((a, b) => a + b, 0) / 3);
+  }
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  return Object.values(by).map((s) => {
+    const quality = avg(s.q), per5 = s.cps.length ? avg(s.cps) * 5 : null;
+    return { ...s, name: MODELS[s.model]?.name || s.model, speed: avg(s.secs), per5, quality, rated: s.q.length,
+      value: quality != null && per5 ? quality / (per5 / 100) : null, verdict: verdict(s, quality) };
+  });
+}
+function verdict(s, q) {
+  if (s.runs >= 2 && s.fails / s.runs >= 0.5) return ["Unreliable", "v-bad"];
+  if (q == null) return [s.fails === s.runs ? "Failed" : "Not rated", s.fails === s.runs ? "v-bad" : "v-none"];
+  return q >= 4 ? ["Good for ads", "v-good"] : q >= 3 ? ["Usable", "v-ok"] : ["Not good", "v-bad"];
+}
+
+// ---------- chart: price (list) by default, speed and quality once tests exist
+function drawChart() {
+  document.querySelectorAll(".tabs .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === metric)));
+  const box = $("bars"); box.innerHTML = "";
+  let rows = [], unit = "", higherBetter = false;
+  if (metric === "price") {
+    $("chart-h").textContent = "Price of one clip";
+    $("chartSub").textContent = `List price for a ${want()}-second clip at ${res()}, in Magic Hour credits. Yellow: the models you picked.`;
+    rows = Object.keys(MODELS).filter((id) => est(id) != null).map((id) => ({ id, name: MODELS[id].name, v: est(id), label: est(id).toLocaleString() + " cr" }));
+    $("chartCap").textContent = "Video cost grows with length and resolution. Rates: docs.magichour.ai.";
+  } else {
+    const s = stats();
+    const isSpeed = metric === "speed";
+    $("chart-h").textContent = isSpeed ? "Time to get a clip" : "Ad quality, as you rated it";
+    $("chartSub").textContent = isSpeed ? "Average time from sending to a finished clip, across your tests. Shorter is better." : "Average of your 1 to 5 ratings for product accuracy, motion and ad-readiness.";
+    rows = s.filter((x) => (isSpeed ? x.speed : x.quality) != null).map((x) => ({ id: x.model, name: x.name,
+      v: isSpeed ? x.speed : x.quality, label: isSpeed ? fmtS(x.speed) : x.quality.toFixed(1) + " / 5" }));
+    higherBetter = !isSpeed;
+    $("chartCap").textContent = rows.length ? `${rows.length} model${rows.length > 1 ? "s" : ""} measured so far.` : "";
+  }
+  if (!rows.length) { box.appendChild(el("div", "empty", metric === "speed" ? "Run a test to measure speed." : "Run a test and rate the clips to see quality here.")); return; }
+  rows.sort((a, b) => (higherBetter ? b.v - a.v : a.v - b.v));
+  const max = metric === "quality" ? 5 : Math.max(...rows.map((r) => r.v));
+  for (const r of rows) {
+    const row = el("div", "bar" + (sel.has(r.id) ? " sel" : ""));
+    const t = el("div", "track"), f = el("div", "fill"); f.style.width = Math.max(2, (r.v / max) * 100) + "%"; t.appendChild(f);
+    row.append(el("span", "name", r.name), t, el("span", "v", r.label));
+    box.appendChild(row);
+  }
+}
+document.querySelectorAll(".tabs .chip").forEach((b) => (b.onclick = () => { metric = b.dataset.m; drawChart(); }));
+
+// ---------- leaderboard
+const COLS = [["name", "Model"], ["verdict", "Verdict"], ["quality", "Ad quality", 1], ["per5", "Credits per 5 s", 1], ["speed", "Speed", 1], ["value", "Quality per 100 cr", 1], ["runs", "Clips", 1], ["fails", "Failed", 1]];
+let sortBy = "quality", sortDir = -1;
+function drawBoard() {
+  const s = stats();
+  $("lbSub").textContent = s.length ? `${hist.runs.length} test${hist.runs.length > 1 ? "s" : ""} in this browser.` : "Your results appear here after your first test.";
+  const head = $("lb").tHead.rows[0]; head.innerHTML = "";
+  for (const [k, label, num] of COLS) {
+    const th = el("th", num ? "n" : "", label + (sortBy === k ? (sortDir < 0 ? " ↓" : " ↑") : ""));
+    if (sortBy === k) th.setAttribute("aria-sort", sortDir < 0 ? "descending" : "ascending");
+    th.onclick = () => { sortDir = sortBy === k ? -sortDir : -1; sortBy = k; drawBoard(); };
+    head.appendChild(th);
+  }
+  const key = (x) => sortBy === "verdict" ? x.verdict[0] : x[sortBy];
+  s.sort((a, b) => { const A = key(a), B = key(b); if (A == null) return 1; if (B == null) return -1; return (A > B ? 1 : A < B ? -1 : 0) * sortDir; });
+  const body = $("lb").tBodies[0]; body.innerHTML = "";
+  if (!s.length) { const tr = el("tr"); const td = el("td", "muted", "No tests yet."); td.colSpan = COLS.length; tr.appendChild(td); body.appendChild(tr); return; }
+  for (const x of s) {
+    const tr = el("tr");
+    tr.append(el("td", "", x.name));
+    const v = el("td"); v.appendChild(el("span", "verdict " + x.verdict[1], x.verdict[0])); tr.appendChild(v);
+    tr.append(el("td", "n", x.quality == null ? "–" : x.quality.toFixed(1)), el("td", "n", x.per5 == null ? "–" : Math.round(x.per5).toLocaleString()),
+      el("td", "n", fmtS(x.speed)), el("td", "n", x.value == null ? "–" : x.value.toFixed(2)), el("td", "n", String(x.runs)), el("td", "n", String(x.fails)));
+    body.appendChild(tr);
+  }
+}
+$("csv").onclick = () => {
+  const rows = [["date", "prompt", "resolution", "model", "status", "seconds", "credits", "render_seconds", "product_accuracy", "motion", "ad_ready"]];
+  for (const r of hist.runs) for (const x of r.results)
+    rows.push([r.at, r.prompt, r.resolution, x.model, x.status, x.seconds, x.credits, x.renderSec == null ? "" : Math.round(x.renderSec), x.ratings?.acc || "", x.ratings?.motion || "", x.ratings?.ad || ""]);
+  const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "model-arena-results.csv"; a.click();
+};
+$("clear").onclick = () => { if (confirm("Delete every saved test result in this browser? This can't be undone.")) { hist = { runs: [] }; save(); drawBoard(); drawChart(); } };
+
+// ---------- running a test
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-magic-hour-key": $("key").value.trim(), ...(opts.headers || {}) } });
+  const t = await r.text(); let d = {}; try { d = t ? JSON.parse(t) : {}; } catch {}
+  if (!r.ok) throw new Error(d.error || `${path.split("?")[0]} failed (${r.status})`);
+  return d;
+}
+const toB64 = (b) => new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1]); f.readAsDataURL(b); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const CRIT = [["acc", "Product accuracy"], ["motion", "Motion"], ["ad", "Ad-ready"]];
+function card(x) {
+  const c = el("article", "card"), scr = el("div", "screen", "Waiting…"), body = el("div", "body");
+  body.append(el("h3", "", MODELS[x.model].name));
+  const st = el("div", "stats");
+  const cell = (label) => { const d = el("div", "", label); const b = el("b", "", "–"); d.prepend(b); st.appendChild(d); return b; };
+  const cCost = cell("credits"), cTime = cell("time"), cLen = cell("length");
+  const state = el("div", "state", "queued"), ver = el("span", "verdict v-none", "Not rated"), rate = el("div");
+  body.append(st, state, rate, ver); c.append(scr, body);
+  x.ui = { scr, cCost, cTime, cLen, state, ver, rate };
+  return c;
+}
+function paint(x) {
+  const u = x.ui;
+  u.cCost.textContent = x.credits ? x.credits.toLocaleString() : "–";
+  // a failed clip's timer stops at the moment it failed
+  u.cTime.textContent = x.renderSec != null ? fmtS(x.renderSec) : x.t0 ? fmtS(((x.endT || Date.now()) - x.t0) / 1000) : "–";
+  u.cLen.textContent = x.seconds ? x.seconds + " s" : "–";
+  u.state.textContent = x.status === "complete" ? "done" : x.error || x.status;
+  u.state.className = "state" + (x.status === "error" || x.status === "failed" ? " err" : "");
+  if (x.status === "complete" && x.url && !u.scr.querySelector("video")) {
+    u.scr.textContent = ""; const v = el("video"); v.src = x.url; v.muted = true; v.loop = true; v.playsInline = true; v.controls = true; v.preload = "auto";
+    u.scr.appendChild(v); v.play().catch(() => {});
+    u.rate.innerHTML = "";
+    for (const [k, label] of CRIT) {
+      const row = el("div", "rate"); row.appendChild(el("span", "", label));
+      const stars = el("div", "stars"); stars.setAttribute("role", "group"); stars.setAttribute("aria-label", `${label} for ${MODELS[x.model].name}`);
+      for (let n = 1; n <= 5; n++) {
+        const b = el("button", "", String(n)); b.type = "button"; b.setAttribute("aria-pressed", String(x.ratings[k] === n));
+        b.onclick = () => { x.ratings[k] = n; [...stars.children].forEach((s, i) => s.setAttribute("aria-pressed", String(i + 1 === n))); persist(); };
+        stars.appendChild(b);
+      }
+      row.appendChild(stars); u.rate.appendChild(row);
+    }
+  }
+  const rs = Object.values(x.ratings).filter(Boolean);
+  const [vt, vc] = x.status !== "complete" ? (x.status === "error" || x.status === "failed" ? ["Failed", "v-bad"] : ["Not rated", "v-none"])
+    : rs.length < 3 ? [`Rate all 3 (${rs.length}/3)`, "v-none"] : verdict({ runs: 1, fails: 0 }, rs.reduce((a, b) => a + b, 0) / 3);
+  u.ver.textContent = vt; u.ver.className = "verdict " + vc;
+}
+// the saved copy of a result, without the page elements
+const plain = (x) => ({ model: x.model, status: x.status, seconds: x.seconds, credits: x.credits, renderSec: x.renderSec, ratings: x.ratings });
+function persist() { if (!run) return; run.saved.results = run.items.filter((x) => x.final).map(plain); save(); run.items.forEach(paint); drawBoard(); drawChart(); }
+
+$("go").onclick = async () => {
+  if (busy) return;
+  const models = [...sel].filter((id) => MODELS[id] && est(id) != null);
+  if (!photo) return say("Add a product photo first.", true);
+  if (!$("prompt").value.trim()) return say("Write a prompt or pick a shot.", true);
+  if ($("key").value.trim().length < 10) return say("Paste your Magic Hour API key first.", true);
+  const total = models.reduce((s, id) => s + est(id), 0);
+  if (total > 1500 && !confirm(`This test costs about ${total.toLocaleString()} credits. Run it?`)) return;
+  busy = true; renderModels(); say("Uploading your photo…");
+  let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
+  const items = models.map((model) => ({ model, status: "queued", ratings: {}, credits: 0, seconds: fit(model, want()) }));
+  run = { items, saved: { at: new Date().toLocaleString(), prompt: $("prompt").value.trim().slice(0, 200), resolution: res(), results: [] } };
+  hist.runs.push(run.saved);
+  $("runSec").hidden = false; const cards = $("cards"); cards.innerHTML = ""; items.forEach((x) => cards.appendChild(card(x)));
+  const tick = setInterval(() => items.forEach((x) => !x.final && paint(x)), 1000);
+  try {
+    const { file_path } = await api("/api/upload", { method: "POST", body: JSON.stringify({ image: await toB64(photo), ext: "jpg" }) });
+    say(`Sent to ${items.length} model${items.length > 1 ? "s" : ""}. Clips usually take under a minute; some models take several.`);
+    await Promise.all(items.map(async (x) => {   // every model at the same moment, so speeds are comparable
+      try {
+        const j = await api("/api/create", { method: "POST", body: JSON.stringify({ file_path, prompt: $("prompt").value.trim() + KEEP,
+          seconds: want(), model: x.model, resolution: res(), end_frame: $("endFrame").checked, name: `model arena ${x.model}` }) });
+        Object.assign(x, { id: j.id, credits: j.credits_charged, seconds: j.seconds || x.seconds, t0: Date.now(), status: "rendering" });
+      } catch (e) { Object.assign(x, { status: "failed", error: e.message, final: true, endT: Date.now() }); }
+      paint(x);
+    }));
+    persist();
+    const deadline = Date.now() + 20 * 60 * 1000;
+    for (let round = 0; items.some((x) => !x.final) && Date.now() < deadline; round++) {
+      await sleep(Math.min(6000, 2000 + round * 500));
+      await Promise.all(items.filter((x) => !x.final).map(async (x) => {
+        let s; try { s = await api("/api/status?id=" + encodeURIComponent(x.id)); } catch { return; }
+        if (s.credits_charged) x.credits = s.credits_charged;
+        if (s.status === "complete" && s.url) Object.assign(x, { status: "complete", url: s.url, renderSec: (Date.now() - x.t0) / 1000, final: true, endT: Date.now() });
+        else if (s.status === "error" || s.status === "canceled") Object.assign(x, { status: "error", error: s.error || s.status, credits: 0, final: true, endT: Date.now() });
+        else x.status = s.status;
+        if (x.final) persist(); else paint(x);
+      }));
+    }
+    items.filter((x) => !x.final).forEach((x) => Object.assign(x, { status: "error", error: "timed out", final: true, endT: Date.now() }));
+    persist();
+    const spent = items.reduce((s, x) => s + (x.status === "complete" ? x.credits : 0), 0);
+    say(`Done: ${items.filter((x) => x.status === "complete").length} of ${items.length} clips, ${spent.toLocaleString()} credits. Rate each clip to fill in the leaderboard.`);
+    document.title = "Ready · Model Arena";
+  } catch (e) { say(e.message, true); }
+  finally { clearInterval(tick); busy = false; renderModels(); try { await wake?.release(); } catch {} }
+};
+$("playAll").onclick = () => document.querySelectorAll("#cards video").forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); });
+window.addEventListener("focus", () => { if (!busy) document.title = "Model Arena"; });
+
+// ---------- start
+$("prompt").value = SHOTS["Hero push-in"]; $("prompt").dataset.shot = "Hero push-in";
+$("prompt").addEventListener("input", () => { $("prompt").dataset.shot = "Custom"; renderShots(); });
+renderShots();
+fetch("/api/models").then((r) => r.json()).then((d) => { MODELS = d.models; renderModels(); drawChart(); drawBoard(); })
+  .catch(() => say("Couldn't load the model list. Refresh the page to try again.", true));
+}
+</script>
+</body>
+</html>

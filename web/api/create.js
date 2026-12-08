@@ -6,17 +6,10 @@
 //   "voice"           { text, voice }                                            AI Voice Generator: voiceover
 //   "music"           { prompt, seconds }                                        AI Music Generator: instrumental track
 import { route, getKey, mh, readJson, uploadBytes, fetchMedia, HttpError } from "./_mh.js";
+import { MODELS as VIDEO_MODELS, fitSeconds, endFrameOk } from "./_models.js";
 
-const MODELS = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "kling-4.0", "seedance-2.0",
-  "seedance-2.0-fast", "wan-3.0", "default"]);
 const UGC_MODELS = new Set(["ltx-2.5", "kling-3.0", "veo3.1"]);
 const RESOLUTIONS = new Set(["360p", "480p", "720p", "1080p"]);
-// Which models accept a last frame (assets.end_image_file_path), and at which resolutions (Magic Hour docs).
-const END_FRAME = {
-  "ltx-2.5": ["480p", "720p", "1080p"], "minimax-h3": ["480p", "720p", "1080p"], "kling-3.0": ["720p", "1080p"],
-  "kling-4.0": ["720p", "1080p"], "seedance-2.0": ["480p", "720p", "1080p"], "seedance-2.0-fast": ["480p", "720p"],
-  "wan-3.0": ["480p", "720p", "1080p"],
-};
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
 // The UGC endpoint needs a stored image. A finished Image Editor result is a Magic Hour
@@ -88,11 +81,15 @@ export default route({
     }
 
     if (!b.file_path) throw new HttpError(400, "Missing uploaded photo.");
-    const model = MODELS.has(b.model) ? b.model : "ltx-2.5";
-    const seconds = Math.min(Math.max(Number(b.seconds) || 5, 3), 10);
+    const model = Object.hasOwn(VIDEO_MODELS, String(b.model)) ? b.model : "ltx-2.5";
+    if (!VIDEO_MODELS[model].rate[resolution]) {
+      throw new HttpError(400, `${VIDEO_MODELS[model].name} doesn't make ${resolution} video. Try ${Object.keys(VIDEO_MODELS[model].rate).join(" or ")}.`);
+    }
+    // the closest length this model accepts (Veo only does 4, 6 or 8 s, Kling 2.6 only 5 or 10 s)
+    const seconds = fitSeconds(model, Math.min(Math.max(Number(b.seconds) || 5, 2), 15));
     const assets = { image_file_path: b.file_path };
     // ending on the same photo stops the AI drifting to sides of the product it has never seen
-    if (b.end_frame && END_FRAME[model]?.includes(resolution)) assets.end_image_file_path = b.file_path;
+    if (b.end_frame && endFrameOk(model, resolution, seconds)) assets.end_image_file_path = b.file_path;
     const job = await mh(key, "/v1/image-to-video", {
       method: "POST",
       body: {
@@ -105,6 +102,6 @@ export default route({
         assets,
       },
     });
-    return { id: job.id, credits_charged: job.credits_charged, end_frame: !!assets.end_image_file_path };
+    return { id: job.id, credits_charged: job.credits_charged, end_frame: !!assets.end_image_file_path, seconds, model, resolution };
   },
 });

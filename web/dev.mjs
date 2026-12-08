@@ -12,12 +12,14 @@ if (MOCK) process.env.MH_BASE = `http://localhost:${PORT}/mock`;
 
 const SECURITY_HEADERS = JSON.parse(await readFile(new URL("./vercel.json", import.meta.url), "utf8")).headers[0].headers;
 const routes = {};
-for (const name of ["upload", "create", "status", "video", "suggest", "voices"]) {
+for (const name of ["upload", "create", "status", "video", "suggest", "voices", "models"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
 }
 
 // ---- mock Magic Hour (only with MH_MOCK=1). Needs ffmpeg (set FFMPEG=path if it isn't on PATH).
 const mockPolls = new Map();
+const mockJobs = new Map();   // image-to-video id -> { credits, polls, fail }
+const { MODELS: MOCK_MODELS } = await import("./api/_models.js");
 let mockUploads = 0;
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const TMP = (await import("node:os")).tmpdir();
@@ -44,7 +46,18 @@ async function mock(req, res, url) {
   }
   if (url.pathname.startsWith("/mock/put/")) { req.resume(); return req.on("end", () => send({})); }
   const newId = (p) => p + Math.random().toString(36).slice(2, 10);
-  if (url.pathname === "/mock/v1/image-to-video") return send({ id: newId("mock"), credits_charged: 120 });
+  if (url.pathname === "/mock/v1/image-to-video") {
+    // act like the chosen model: its list price, its own speed, and one model that always fails
+    const b = JSON.parse(await new Promise((r) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => r(s || "{}")); }));
+    const m = MOCK_MODELS[b.model];
+    const id = newId("mock");
+    mockJobs.set(id, {
+      credits: m ? Math.round(m.rate[b.resolution] * b.end_seconds) : 120,
+      polls: { "ltx-2.5": 2, "minimax-h3": 3, "kling-3.0": 4, "veo3.1": 5, "seedance-2.0": 6 }[b.model] || 3,
+      fail: b.model === "wan-2.2",
+    });
+    return send({ id, credits_charged: mockJobs.get(id).credits });
+  }
   if (url.pathname === "/mock/v1/ai-ugc-ad") return send({ id: newId("mockugc"), credits_charged: 300 });
   if (url.pathname === "/mock/v1/ai-image-editor") return send({ id: newId("mockimg"), credits_charged: 50 });
   if (url.pathname === "/mock/v1/ai-voice-generator") return send({ id: newId("mockvoice"), credits_charged: 10 });
@@ -61,8 +74,10 @@ async function mock(req, res, url) {
     const pick = (img, ugc, voice, music, other) => id.startsWith("mockimg") ? img : id.startsWith("mockugc") ? ugc
       : id.startsWith("mockvoice") ? voice : id.startsWith("mockmusic") ? music : other;
     const file = pick("presenter.jpg", "talk.mp4", "voice.mp3", "music.mp3", "clip.mp4");
-    const credits = pick(50, 300, 10, 20, 120);
-    const pollsNeeded = pick(2, 6, 2, 3, 2);   // the talking presenter is the slow one, like the real API
+    const job = mockJobs.get(id);
+    if (job?.fail && n >= 2) return send({ id, status: "error", credits_charged: 0, downloads: [], error: { message: "Mock failure", code: "mock" } });
+    const credits = job ? job.credits : pick(50, 300, 10, 20, 120);
+    const pollsNeeded = job ? job.polls : pick(2, 6, 2, 3, 2);   // the talking presenter is the slow one, like the real API
     return send(n < pollsNeeded ? { id, status: "rendering", credits_charged: credits, downloads: [] }
       : { id, status: "complete", credits_charged: credits, downloads: [{ url: `http://localhost:${PORT}/mock/${file}` }] });
   }
@@ -84,9 +99,12 @@ http.createServer(async (req, res) => {
     if (MOCK && url.pathname.startsWith("/mock/")) return mock(req, res, url);
     const mod = routes[url.pathname];
     if (mod) return mod.default(req, res);   // same classic (req, res) handler Vercel runs
-    if (url.pathname === "/" || url.pathname === "/index.html") {
-      res.writeHead(200, { "content-type": "text/html" });
-      return res.end(await readFile(new URL("./index.html", import.meta.url)));
+    // pages and files, the way Vercel serves them with cleanUrls: "/" -> index.html, "/ads" -> ads.html
+    const page = url.pathname === "/" ? "index.html" : url.pathname.slice(1) + (/\.\w+$/.test(url.pathname) ? "" : ".html");
+    if (/^[\w-]+\.(html|css|svg|png|jpg|ico)$/.test(page) && existsSync(new URL("./" + page, import.meta.url))) {
+      const types = { html: "text/html; charset=utf-8", css: "text/css", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", ico: "image/x-icon" };
+      res.writeHead(200, { "content-type": types[page.split(".").pop()] });
+      return res.end(await readFile(new URL("./" + page, import.meta.url)));
     }
     res.writeHead(404); res.end("Not found");
   } catch (e) {
