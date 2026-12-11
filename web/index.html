@@ -57,6 +57,31 @@
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:44px;padding-top:28px;border-top:1px solid var(--line)}
 .facts h3{font-size:18px;margin-bottom:6px}
 .facts p{margin:0;color:var(--muted);font-size:15px}
+/* ---- motion: each piece shows what the tool does. Everything is still and fully visible without it
+   (site.css turns animations off for people who ask their device to reduce motion). */
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+.hero h1{animation:rise .8s cubic-bezier(.2,.7,.2,1) backwards}
+.hero p{animation:rise .8s .12s cubic-bezier(.2,.7,.2,1) backwards}
+.proj{animation:rise .8s .24s cubic-bezier(.2,.7,.2,1) backwards}
+.proj + .proj{animation-delay:.36s}
+.facts > div{animation:rise .7s .5s cubic-bezier(.2,.7,.2,1) backwards}
+.facts > div + div{animation-delay:.6s}
+.facts > div + div + div{animation-delay:.7s}
+/* the phone plays a 5-second ad on a loop: slow push-in, caption words pop in, the button bounces then pulses */
+@keyframes push{0%{transform:scale(1)}88%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes word{0%{opacity:0;transform:scale(1.5)}5%{opacity:1;transform:scale(1)}84%{opacity:1;transform:scale(1)}92%,100%{opacity:0;transform:scale(1)}}
+@keyframes shop{0%,34%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1.1)}44%{transform:scale(1)}58%{transform:scale(1.06)}64%{transform:scale(1)}76%{transform:scale(1.06)}82%{transform:scale(1);opacity:1}92%,100%{opacity:0;transform:scale(1)}}
+@keyframes nudge{50%{transform:translateX(6px)}}
+.screen .mug{animation:push 5s ease-in-out infinite}
+.cap span,.cap b{display:inline-block;animation:word 5s infinite backwards}
+.cap span:nth-child(2){animation-delay:.25s}
+.cap span:nth-child(3){animation-delay:.5s}
+.cap b{animation-delay:.75s}
+.shop{animation:shop 5s infinite}
+.arrow{animation:nudge 1.6s ease-in-out infinite}
+/* arena price bars grow in, cheapest first (widths set by the script) */
+.br i{transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.br{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards}
 @media (max-width:700px){.facts{grid-template-columns:minmax(0,1fr)}.proj .pic{height:260px}.pic-ads{gap:12px}.photo{width:92px;height:118px}.photo .mug{transform:scale(.8)}.phone{width:128px;height:228px}.arrow{font-size:24px}.br{grid-template-columns:96px minmax(0,1fr) 50px}}
 </style>
 </head>
@@ -71,7 +96,7 @@
 <main class="wrap">
   <header class="hero">
     <h1>Make better video ads <span>with Magic Hour AI</span>, and know what they cost.</h1>
-    <p>Two free tools built on the Magic Hour API. Turn one product photo into ready-to-post vertical ads, or test which AI video models are worth paying for.</p>
+    <p>Two tools built on the Magic Hour API. Turn one product photo into ready-to-post vertical ads, or test which AI video models are worth paying for. Clips are made with your own Magic Hour credits, and you see the cost before anything runs.</p>
   </header>
 
   <div class="projects">
@@ -79,7 +104,7 @@
       <div class="pic pic-ads" aria-hidden="true">
         <div class="photo"><div class="mug"></div></div>
         <div class="arrow">→</div>
-        <div class="phone"><div class="screen"><div class="cap">Cold coffee by <b>9am?</b></div><div class="mug"></div><div class="shop">SHOP NOW</div></div></div>
+        <div class="phone"><div class="screen"><div class="cap"><span>Cold</span> <span>coffee</span> <span>by</span> <b>9am?</b></div><div class="mug"></div><div class="shop">SHOP NOW</div></div></div>
       </div>
       <div class="txt">
         <span class="by">Powered by Magic Hour</span>
@@ -128,7 +153,10 @@
     for (const [i, r] of rows.entries()) {
       const row = document.createElement("div"); row.className = "br" + (i === 0 ? " hl" : "");
       const n = document.createElement("span"); n.textContent = r.name;
-      const bar = document.createElement("span"); const fill = document.createElement("i"); fill.style.width = Math.max(4, (r.v / max) * 100) + "%"; bar.appendChild(fill);
+      const bar = document.createElement("span"); const fill = document.createElement("i"); bar.appendChild(fill);
+      // start empty, then grow to the real price, one bar after another
+      fill.style.width = "0%"; fill.style.transitionDelay = 0.35 + i * 0.12 + "s"; row.style.animationDelay = 0.3 + i * 0.08 + "s";
+      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.max(4, (r.v / max) * 100) + "%"; }));
       const v = document.createElement("b"); v.textContent = r.v.toLocaleString();
       row.append(n, bar, v); box.appendChild(row);
     }

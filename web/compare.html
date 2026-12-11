@@ -221,7 +221,7 @@ function renderModels() {
     const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.disabled = c == null;
     cb.onchange = () => { cb.checked ? sel.add(id) : sel.delete(id); renderModels(); drawChart(); };
     const mid = el("span"); const b = el("b", "", m.name); mid.append(b);
-    if (m.free) b.append(el("span", "tag", "free plan"));
+    if (m.free) { const t = el("span", "tag", "any plan"); t.title = "Works on every Magic Hour plan, including the free plan (at 480p). It still uses credits."; b.append(t); }
     const sec = c == null ? "" : fit(id, want());
     mid.append(el("small", "", m.note + (sec && sec !== want() ? ` · runs ${sec} s` : "")));
     const cost = el("span", "cost", c == null ? "–" : c.toLocaleString());
