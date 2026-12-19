@@ -373,28 +373,78 @@ const KINDS = {
     keep: " Keep all text, logos, layout and colors exactly as in the image and perfectly sharp. Do not add, remove or change any text." },
 };
 let KIND = "product";
-// Each scene = one Magic Hour image-to-video clip.
+// Each scene = one Magic Hour image-to-video clip. Your photo is always the first frame, so a move has to start
+// from it (never "starts dark" or "enters the frame"), and every prompt asks for movement you can see right away.
+// `end` finishes the move; `back` replaces it when the last frame is the photo again ("Keep it accurate").
 const MOTIONS = {
   // keys stay "spin"/"orbit" so saved choices and AI suggestions keep working; the moves are now
   // small (~15-20°) so the AI never has to make up the back of the product
-  spin:      { label: "Gentle turn", prompt: "The product turns slightly, about 15 degrees to one side and smoothly back, as if on a slow turntable; its front stays facing the camera the whole time. Clean studio lighting with moving highlights, sharp focus." },
-  orbit:     { label: "Small camera arc", prompt: "The camera arcs slowly about 20 degrees around the front of the product while gently pushing in; the front of the product stays toward the camera. Premium commercial lighting with moving highlights." },
-  reveal:    { label: "Dramatic reveal", prompt: "The scene starts dark, then a bright sweep of light reveals the product as the camera pushes in, cinematic high-contrast commercial." },
-  lifestyle: { label: "Real-life scene", prompt: "The product in a bright real-life setting where it would naturally be used, warm sunlight shifting across it as the camera glides closer; the product is the hero of the shot." },
-  closeup:   { label: "Close-up details", prompt: "Macro camera glides across the product's details and textures, then pulls back to show the full product in one smooth move." },
-  float:     { label: "Float + sparkles", prompt: "The product floats gently in mid-air, front facing the camera, with glowing light particles swirling around it, bold advertising style." },
-  drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
-  pushin:    { label: "Slow push-in (safest)", prompt: "Smooth, steady camera push-in toward the product: the product fills noticeably more of the frame by the end. Soft studio lighting." },
+  spin:      { label: "Gentle turn", 
+    prompt: "The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus.",
+    end: "The camera moves a little closer during the turn and finishes on a confident front view.",
+    back: "It finishes facing exactly as it started." },
+  orbit:     { label: "Small camera arc", 
+    prompt: "The camera glides in a smooth arc of about 20 degrees around the front of the product: clearly visible movement from the first second, with the background shifting behind it for real depth. The product stays still and sharp, its front toward the camera. Premium commercial lighting with moving highlights.",
+    end: "The camera pushes in during the arc, so the product fills noticeably more of the frame by the end.",
+    back: "The camera then glides back to the opening view." },
+  reveal:    { label: "Dramatic reveal", 
+    prompt: "The light on the product quickly falls into deep shadow in the first second, then a bright beam sweeps across and reveals it edge by edge, with glowing rim light and strong highlights. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
+    end: "It ends on the product fully lit and filling noticeably more of the frame.",
+    back: "The camera then eases back to the opening view, fully lit." },
+  lifestyle: { label: "Real-life scene", 
+    prompt: "The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward with real depth. The product stays still and is the hero of the shot. Warm, natural premium commercial look.",
+    end: "The product fills noticeably more of the frame by the end.",
+    back: "The camera then eases back to the opening view." },
+  closeup:   { label: "Close-up details", 
+    prompt: "The camera moves in close to the product from the first second, then glides slowly across its surface, showing its texture and fine details in crisp macro focus with a soft, shallow background. Light glints along the surface as the camera passes. Premium commercial look.",
+    end: "It ends on a sharp, beautiful close-up.",
+    back: "The camera then pulls back smoothly to the full product, as in the opening view." },
+  float:     { label: "Float + sparkles", 
+    prompt: "The product rises smoothly from where it stands and hovers in mid-air, bobbing gently, upright and with its front facing the camera. Glowing particles of light swirl around it from the first second, and its shadow softens below. Bold, high-energy advertising look.",
+    end: "The camera pushes in as it hovers, so the product fills noticeably more of the frame by the end.",
+    back: "It then settles softly back exactly where it started." },
+  drop:      { label: "Drop-in", 
+    prompt: "The product hops up off the surface in the first second, then drops back down and lands upright with one solid, satisfying bounce. It stays in one piece, closed or full exactly as in the photo, with its front facing the camera. Punchy, high-energy commercial look.",
+    end: "Right after the landing the camera pushes in fast, so the product fills noticeably more of the frame by the end.",
+    back: "It comes to rest exactly where it started." },
+  pushin:    { label: "Slow push-in (safest)", 
+    prompt: "Smooth, continuous camera push-in toward the product: clearly visible movement from the first second. The product stays still and sharp. Soft studio lighting, clean premium commercial look.",
+    end: "The product fills noticeably more of the frame by the end.",
+    back: "The camera then eases back to the opening view." },
   // services: bring a real photo of the work to life
-  svc_life:   { kind: "service", label: "Bring it to life", prompt: "Bring the photo to life with natural, realistic movement of the people and setting while the camera slowly glides closer. Warm, inviting commercial look." },
-  svc_reveal: { kind: "service", label: "Light sweep", prompt: "A soft sweep of bright light moves across the scene as the camera gently pushes in, clean and cinematic." },
-  svc_orbit:  { kind: "service", label: "Camera arc", prompt: "Smooth, slow camera arc around the scene that reveals depth, premium commercial look." },
-  svc_pushin: { kind: "service", label: "Slow push-in (safest)", prompt: "Smooth, steady camera push-in: the subject fills noticeably more of the frame by the end. Soft natural light." },
+  svc_life:   { kind: "service", label: "Bring it to life", 
+    prompt: "The photo comes to life: the people carry on with what they are doing in natural, realistic motion from the first second, and the light and small details around them move too, while the camera glides closer. Warm, inviting commercial look.",
+    end: "The main subject fills noticeably more of the frame by the end.",
+    back: "Everything then settles back to the opening view." },
+  svc_reveal: { kind: "service", label: "Light sweep", 
+    prompt: "A bright, soft beam of light sweeps clearly across the scene from one side to the other, starting in the first second, making surfaces gleam as it passes, while the camera pushes in smoothly. Clean, fresh, cinematic commercial look.",
+    end: "It ends bright and spotless, with the subject filling noticeably more of the frame.",
+    back: "The camera then eases back to the opening view." },
+  svc_orbit:  { kind: "service", label: "Camera arc", 
+    prompt: "The camera glides in a smooth arc of about 20 degrees around the subject: clearly visible movement from the first second, with the foreground and background shifting past each other for real depth. Premium commercial look with natural light.",
+    end: "The camera moves closer during the arc, so the subject fills noticeably more of the frame by the end.",
+    back: "The camera then glides back to the opening view." },
+  svc_pushin: { kind: "service", label: "Slow push-in (safest)", 
+    prompt: "Smooth, continuous camera push-in toward the main subject: clearly visible movement from the first second. Soft natural light, clean premium commercial look.",
+    end: "The subject fills noticeably more of the frame by the end.",
+    back: "The camera then eases back to the opening view." },
   // websites/apps: move the camera, never the text
-  web_pushin: { kind: "website", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in on the screen, very subtle movement." },
-  web_scroll: { kind: "website", label: "Gentle scroll", prompt: "The camera slowly pans downward across the page as if gently scrolling, smooth and steady." },
-  web_glow:   { kind: "website", label: "Light + particles", prompt: "A soft light sweeps across the screen and subtle glowing particles drift in front of it, modern tech-ad style." },
-  web_tilt:   { kind: "website", label: "3D tilt", prompt: "The screen slowly tilts in 3D perspective and floats against a dark gradient background, sleek product-launch style." },
+  web_pushin: { kind: "website", label: "Slow push-in (safest)", 
+    prompt: "Smooth, continuous camera push-in toward the screen: clearly visible movement from the first second. The page itself stays completely still and sharp. A soft reflection of light glides over the glass. Clean, modern tech-ad look.",
+    end: "The middle of the page fills noticeably more of the frame by the end.",
+    back: "The camera then eases back to the opening view." },
+  web_scroll: { kind: "website", label: "Gentle scroll", 
+    prompt: "The camera moves in on the top of the page in the first second, then glides steadily down across it to the bottom, like someone reading it. The page itself stays completely still and sharp; only the camera moves, and it never goes past the edges of the page. Clean, modern tech-ad look.",
+    end: "It ends close on the lower part of the page.",
+    back: "The camera then pulls back to the whole page, as in the opening view." },
+  web_glow:   { kind: "website", label: "Light + particles", 
+    prompt: "A bright band of light sweeps diagonally across the screen from the first second, and small glowing particles drift in front of it at different depths, never hiding the text, while the camera pushes in smoothly. The page itself stays completely still and sharp. Sleek, modern tech-ad look.",
+    end: "The screen fills noticeably more of the frame by the end.",
+    back: "The camera then eases back to the opening view." },
+  web_tilt:   { kind: "website", label: "3D tilt", 
+    prompt: "The camera pulls back slightly and the whole screen tilts smoothly in 3D, about 15 degrees, like a thin glass panel floating in front of a dark gradient: clearly visible movement from the first second. Light glides along its edges. The page on it stays flat, complete and sharp. Sleek product-launch look.",
+    end: "It ends floating at a stylish angle with the whole page readable.",
+    back: "It then turns back to face the camera, as in the opening view." },
 };
 const kindOf = (k) => MOTIONS[k]?.kind || "product";
 const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
@@ -1178,11 +1228,12 @@ async function generate(demo) {
         }
       }
       for (const [i, a] of angles.entries()) {
-        let prompt = a.prompt + KINDS[KIND].keep;
+        const loop = $("endFrame").checked && !!VM[$("model").value]?.loops;
+        let prompt = `${a.prompt} ${loop ? a.back : a.end}` + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const p = photoFor(i, a.key);
         await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,
-          resolution: resFor($("model").value), name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked && !!VM[$("model").value]?.loops });
+          resolution: resFor($("model").value), name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: loop });
       }
       if (voOn) {   // one short recording per line, so each can be placed with its own scene
         sound.voiceLines = voLines().map((text) => ({ text, buf: null }));

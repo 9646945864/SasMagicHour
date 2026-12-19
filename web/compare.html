@@ -77,6 +77,7 @@
 .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .card .body{padding:12px 14px 14px;display:grid;gap:8px}
 .card h3{font-size:17px}
+#prompt{field-sizing:content;min-height:110px}
 .card .save{width:100%;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--muted)}
 .stats b{display:block;color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
@@ -125,7 +126,7 @@ tr:last-child td{border-bottom:0}
 
       <label><b>Shot</b> <span class="small">the same prompt goes to every model</span></label>
       <div class="chips" id="shots"></div>
-      <textarea id="prompt" rows="3" aria-label="Prompt"></textarea>
+      <textarea id="prompt" rows="4" aria-label="Prompt"></textarea>
 
       <div class="row2">
         <div><label for="res"><b>Resolution</b></label>
@@ -187,11 +188,12 @@ tr:last-child td{border-bottom:0}
 const $ = (id) => document.getElementById(id);
 const STORE = "adlab.arena.v1";
 const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. No added text.";
+// the same moves as Photo to Ads, so a winner here behaves the same there
 const SHOTS = {
-  "Hero push-in": "Smooth, continuous camera push-in toward the product: clearly visible movement from the first second, and the product fills noticeably more of the frame by the end. Soft studio lighting, clean premium commercial look.",
-  "Gentle turn": "The product turns slightly, about 15 degrees and back, front always facing the camera, moving studio highlights.",
-  "Lifestyle": "The product in a bright real-life setting where it is naturally used, warm sunlight shifting across it as the camera glides a little closer.",
-  "Light reveal": "The scene starts dark, then a sweep of light reveals the product as the camera pushes in, cinematic and high contrast.",
+  "Hero push-in": "Smooth, continuous camera push-in toward the product: clearly visible movement from the first second. The product stays still and sharp. Soft studio lighting, clean premium commercial look. The product fills noticeably more of the frame by the end.",
+  "Gentle turn": "The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus. The camera moves a little closer during the turn and finishes on a confident front view.",
+  "Lifestyle": "The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward with real depth. The product stays still and is the hero of the shot. Warm, natural premium commercial look. The product fills noticeably more of the frame by the end.",
+  "Light reveal": "The light on the product quickly falls into deep shadow in the first second, then a bright beam sweeps across and reveals it edge by edge, with glowing rim light and strong highlights. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look. It ends on the product fully lit and filling noticeably more of the frame.",
 };
 let MODELS = {}, photo = null, busy = false, metric = "price", run = null;
 let sel = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "veo3.1-lite"]);
@@ -465,7 +467,7 @@ $("go").onclick = async () => {
     say(`Sent to ${items.length} model${items.length > 1 ? "s" : ""}. Clips usually take under a minute; some models take several.`);
     await Promise.all(items.map(async (x) => {   // every model at the same moment, so speeds are comparable
       try {
-        const j = await api("/api/create", { method: "POST", body: JSON.stringify({ file_path, prompt: $("prompt").value.trim() + KEEP,
+        const j = await api("/api/create", { method: "POST", body: JSON.stringify({ file_path, prompt: $("prompt").value.trim() + ($("endFrame").checked ? " Finish by returning smoothly to the opening view." : "") + KEEP,
           seconds: want(), model: x.model, resolution: res(), end_frame: $("endFrame").checked, name: `model arena ${x.model}` }) });
         Object.assign(x, { id: j.id, credits: j.credits_charged, seconds: j.seconds || x.seconds, t0: Date.now(), status: "rendering" });
       } catch (e) { Object.assign(x, { status: "failed", error: e.message, final: true, endT: Date.now() }); }
