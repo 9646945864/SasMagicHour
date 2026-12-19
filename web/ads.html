@@ -228,7 +228,7 @@
         <label for="action" style="margin-top:10px">Custom movement (optional)</label>
         <input id="action" placeholder="the sneaker slowly spins and laces flutter" maxlength="120">
         <label class="check"><input type="checkbox" id="singles" checked> Also make a short ad from each scene <span class="hint">(no extra credits, adds ~8 s of editing per scene)</span></label>
-        <label class="check"><input type="checkbox" id="endFrame" checked> Keep it accurate: start and end every clip on your photo <span class="hint">(stops the AI inventing parts it can't see, like the back of a chair; less wild motion)</span></label>
+        <label class="check"><input type="checkbox" id="endFrame" checked> Keep it accurate: start and end every clip on your photo <span class="hint">(LTX 2.5 only. It stops the AI inventing parts it can't see, like the back of a chair. Other models barely move this way, so it's skipped for them.)</span></label>
       </div>
 
       <div class="part">
@@ -384,12 +384,12 @@ const MOTIONS = {
   closeup:   { label: "Close-up details", prompt: "Macro camera glides across the product's details and textures, then pulls back to show the full product in one smooth move." },
   float:     { label: "Float + sparkles", prompt: "The product floats gently in mid-air, front facing the camera, with glowing light particles swirling around it, bold advertising style." },
   drop:      { label: "Drop-in", prompt: "The product drops into the frame and lands with a satisfying bounce, then the camera pushes in toward it." },
-  pushin:    { label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in toward the product, soft studio lighting, minimal movement." },
+  pushin:    { label: "Slow push-in (safest)", prompt: "Smooth, steady camera push-in toward the product: the product fills noticeably more of the frame by the end. Soft studio lighting." },
   // services: bring a real photo of the work to life
   svc_life:   { kind: "service", label: "Bring it to life", prompt: "Bring the photo to life with natural, realistic movement of the people and setting while the camera slowly glides closer. Warm, inviting commercial look." },
   svc_reveal: { kind: "service", label: "Light sweep", prompt: "A soft sweep of bright light moves across the scene as the camera gently pushes in, clean and cinematic." },
   svc_orbit:  { kind: "service", label: "Camera arc", prompt: "Smooth, slow camera arc around the scene that reveals depth, premium commercial look." },
-  svc_pushin: { kind: "service", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in, soft natural light, minimal movement." },
+  svc_pushin: { kind: "service", label: "Slow push-in (safest)", prompt: "Smooth, steady camera push-in: the subject fills noticeably more of the frame by the end. Soft natural light." },
   // websites/apps: move the camera, never the text
   web_pushin: { kind: "website", label: "Slow push-in (safest)", prompt: "Slow, smooth camera push-in on the screen, very subtle movement." },
   web_scroll: { kind: "website", label: "Gentle scroll", prompt: "The camera slowly pans downward across the page as if gently scrolling, smooth and steady." },
@@ -1182,7 +1182,7 @@ async function generate(demo) {
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const p = photoFor(i, a.key);
         await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,
-          resolution: resFor($("model").value), name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
+          resolution: resFor($("model").value), name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked && !!VM[$("model").value]?.loops });
       }
       if (voOn) {   // one short recording per line, so each can be placed with its own scene
         sound.voiceLines = voLines().map((text) => ({ text, buf: null }));

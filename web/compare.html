@@ -132,7 +132,7 @@ tr:last-child td{border-bottom:0}
         <div><label for="secs"><b>Length</b></label>
           <select id="secs"><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option></select></div>
       </div>
-      <label class="check"><input type="checkbox" id="endFrame" checked> <span>Keep the product accurate <span class="muted small">(start and end each clip on your photo, where the model supports it)</span></span></label>
+      <label class="check"><input type="checkbox" id="endFrame"> <span>End each clip on your photo too <span class="muted small">(leave off for a fair test: most models barely move when the first and last picture are the same)</span></span></label>
 
       <label><b>Models</b> <span class="small" id="modelHint"></span></label>
       <div class="models" id="models"></div>
@@ -187,7 +187,7 @@ const $ = (id) => document.getElementById(id);
 const STORE = "adlab.arena.v1";
 const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. No added text.";
 const SHOTS = {
-  "Hero push-in": "Slow, smooth camera push-in toward the product, soft studio lighting, clean premium commercial look.",
+  "Hero push-in": "Smooth, continuous camera push-in toward the product: clearly visible movement from the first second, and the product fills noticeably more of the frame by the end. Soft studio lighting, clean premium commercial look.",
   "Gentle turn": "The product turns slightly, about 15 degrees and back, front always facing the camera, moving studio highlights.",
   "Lifestyle": "The product in a bright real-life setting where it is naturally used, warm sunlight shifting across it as the camera glides a little closer.",
   "Light reveal": "The scene starts dark, then a sweep of light reveals the product as the camera pushes in, cinematic and high contrast.",

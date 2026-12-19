@@ -2,8 +2,10 @@
 // and where an end frame works. From docs.magichour.ai/api-reference/models and the image-to-video
 // reference (checked December 2026). Rates are list prices before audio; the real charge is read from
 // each finished job. `free`: usable on Magic Hour's free plan (at 480p).
+// `loops`: still moves when the first and last frame are the same photo. MiniMax H3, Kling 3.0 and Veo 3.1 Lite
+// came back nearly frozen that way (tested December 2026), so Photo to Ads only does it for models marked here.
 export const MODELS = {
-  "ltx-2.5":           { name: "LTX 2.5",           free: true,  rate: { "480p": 24, "720p": 48, "1080p": 72 },   dur: { min: 1, max: 60 },  end: ["480p", "720p", "1080p"], note: "fastest, cheap" },
+  "ltx-2.5":           { name: "LTX 2.5",           free: true,  loops: true, rate: { "480p": 24, "720p": 48, "1080p": 72 },   dur: { min: 1, max: 60 },  end: ["480p", "720p", "1080p"], note: "fastest, cheap" },
   "minimax-h3":        { name: "MiniMax H3",        free: true,  rate: { "480p": 24, "720p": 48, "1080p": 72 },   dur: { min: 1, max: 30 },  end: ["480p", "720p", "1080p"], note: "high-quality alternative" },
   "wan-2.2":           { name: "Wan 2.2",           free: true,  rate: { "480p": 24, "720p": 48, "1080p": 72 },   dur: [3, 4, 5, 6, 7, 8, 9, 10, 15], end: [], note: "action and camera movement" },
   "kling-2.6":         { name: "Kling 2.6",         rate: { "720p": 36, "1080p": 48 },                            dur: [5, 10],  end: ["1080p"], note: "motion-heavy, low cost" },

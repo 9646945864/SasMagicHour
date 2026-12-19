@@ -32,7 +32,7 @@ Drop one photo, describe what you sell, paste **your own** [Magic Hour API](http
 
 **Up to 4 photos:** add more angles (side, back, close-up, in use). By default scene 1 uses photo 1, scene 2 uses photo 2 and so on, and you can pick the photo for each scene. Each photo is uploaded once, and the talking presenter's AI image sees up to 3 of them. More real angles means the AI has to invent less.
 
-**Keep it accurate (on by default):** each scene clip starts *and ends* on your photo (Magic Hour's `end_image_file_path`, on models that support it), so the AI can't wander off and invent parts it can't see, like the back of a chair.
+**Keep it accurate (on by default, LTX 2.5 only):** each scene clip starts *and ends* on your photo (Magic Hour's `end_image_file_path`; other models barely move when both frames match, so it's skipped for them), so the AI can't wander off and invent parts it can't see, like the back of a chair.
 
 Two editing styles, both done in the browser at no extra cost:
 - **Punchy** (default): captions pop in 1 to 3 words at a time, clips play 1.25× faster, jump-cut zoom punches every ~1.3 s, hard cuts with a zoom and flash, and an end card that bounces in with a pulsing button
