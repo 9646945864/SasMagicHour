@@ -42,6 +42,7 @@
 .m .cost{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;text-align:right}
 .m .cost small{font-weight:400;display:inline}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:1px;background:#22301f;color:var(--ok)}
+.tag.paid{background:#3a2d10;color:var(--mid)}
 .total{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .total b{font-size:20px;font-family:var(--head)}
 .keyrow{display:flex;gap:8px}
@@ -68,6 +69,7 @@
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .screen{aspect-ratio:9/16;background:#050507;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:12px;position:relative}
+.screen.bad{color:var(--err);overflow-wrap:anywhere}
 .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .card .body{padding:12px 14px 14px;display:grid;gap:8px}
 .card h3{font-size:17px}
@@ -222,6 +224,7 @@ function renderModels() {
     cb.onchange = () => { cb.checked ? sel.add(id) : sel.delete(id); renderModels(); drawChart(); };
     const mid = el("span"); const b = el("b", "", m.name); mid.append(b);
     if (m.free) { const t = el("span", "tag", "any plan"); t.title = "Works on every Magic Hour plan, including the free plan (at 480p). It still uses credits."; b.append(t); }
+    else { const t = el("span", "tag paid", "paid plan"); t.title = "Magic Hour only runs this model on paid plans."; b.append(t); }
     const sec = c == null ? "" : fit(id, want());
     mid.append(el("small", "", m.note + (sec && sec !== want() ? ` · runs ${sec} s` : "")));
     const cost = el("span", "cost", c == null ? "–" : c.toLocaleString());
@@ -230,7 +233,8 @@ function renderModels() {
     if (on) { total += c; n++; }
   }
   $("total").textContent = `${total.toLocaleString()} credits`;
-  $("modelHint").textContent = `${n} picked`;
+  const skipped = [...sel].filter((id) => MODELS[id] && est(id) == null).map((id) => MODELS[id].name);
+  $("modelHint").textContent = `${n} picked` + (skipped.length ? `. Not at ${res()}: ${skipped.join(", ")}. Pick 720p to include them.` : "");
   $("go").textContent = n ? `Run the test on ${n} model${n > 1 ? "s" : ""}` : "Pick at least one model";
   $("go").disabled = busy || !n;
 }
@@ -378,6 +382,9 @@ function paint(x) {
   u.cLen.textContent = x.seconds ? x.seconds + " s" : "–";
   u.state.textContent = x.status === "complete" ? "done" : x.error || x.status;
   u.state.className = "state" + (x.status === "error" || x.status === "failed" ? " err" : "");
+  // say why on the big screen; it used to sit on "Waiting…" after a model was refused
+  if (x.final && x.status !== "complete") { u.scr.textContent = "No clip: " + (x.error || x.status); u.scr.classList.add("bad"); }
+  else if (!x.final && !u.scr.querySelector("video")) u.scr.textContent = x.t0 ? "Making the clip…" : "Waiting…";
   if (x.status === "complete" && x.url && !u.scr.querySelector("video")) {
     u.scr.textContent = ""; const v = el("video"); v.src = x.url; v.muted = true; v.loop = true; v.playsInline = true; v.controls = true; v.preload = "auto";
     u.scr.appendChild(v); v.play().catch(() => {});

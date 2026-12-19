@@ -320,6 +320,7 @@
         <button class="ghost small" id="showkey" type="button">Show</button>
       </div>
       <div class="hint">No key? <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get one at magichour.ai/developer</a>. Making ads uses your Magic Hour credits (new accounts start with a few). Your key is only used to send this request to Magic Hour. It's never saved or logged, and generation uses <b>your</b> credits.</div>
+      <div class="hint" id="modelNote" style="color:var(--accent)"></div>
       <div class="cost"><span>Estimated cost</span><b id="estimate">~360 credits</b></div>
       <div class="actions">
         <button class="primary" id="go">Generate ads</button>
@@ -391,7 +392,7 @@ const MOTIONS = {
 };
 const kindOf = (k) => MOTIONS[k]?.kind || "product";
 const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
-const RATES = { "ltx-2.5|480p": 24 };   // credits per second (Magic Hour docs)
+let VM = {};   // video models: prices and what each one can make (from /api/models)
 const SECONDS = 5;
 
 // ------------------------------------------------------------ dom helpers
@@ -413,12 +414,23 @@ const STYLES = {
 };
 let STYLE = "punchy";
 function updateEstimate() {
-  const n = chosenScenes.length, r = RATES[$("model").value + "|" + $("resolution").value];
+  const n = chosenScenes.length, m = $("model").value, r = VM[m]?.rate[resFor(m)];
+  // say it out loud when a model can't make the chosen resolution, or needs a paid plan
+  const notes = [m, ...($("ugcOn")?.checked ? [$("ugcModel").value] : [])].filter((x, i, a) => VM[x] && a.indexOf(x) === i).flatMap((x) => [
+    resFor(x) !== $("resolution").value && `${VM[x].name} doesn't make ${$("resolution").value} video, so its clips will be ${resFor(x)}.`,
+    !VM[x].free && `${VM[x].name} needs a paid Magic Hour plan.`]).filter(Boolean);
+  $("modelNote").textContent = notes.join(" ");
   const ugc = $("ugcOn")?.checked ? " + talking presenter (see Magic Hour pricing)" : "";
   $("estimate").textContent = !n ? "pick at least 1 scene"
     : (r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing") + ugc;
 }
 ["model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
+// the chosen resolution, or the lowest one the model makes
+function resFor(model) {
+  const want = $("resolution").value, rate = VM[model]?.rate;
+  return !rate || rate[want] ? want : Object.keys(rate)[0];
+}
+fetch("/api/models").then((r) => r.json()).then((d) => { VM = d.models; updateEstimate(); }).catch(() => {});
 
 $("showkey").onclick = () => {
   const k = $("key"); k.type = k.type === "password" ? "text" : "password";
@@ -1118,7 +1130,7 @@ async function generate(demo) {
         }
       };
       const ugcBody = (img) => ({ type: "ugc", ...img, script, seconds: ugcSeconds(), model: $("ugcModel").value,
-        resolution: $("resolution").value, name: `photo-to-ads ${val("product")} presenter` });
+        resolution: resFor($("ugcModel").value), name: `photo-to-ads ${val("product")} presenter` });
 
       if (ugcOn) {
         if (ugcSrc === "upload") {
@@ -1136,7 +1148,7 @@ async function generate(demo) {
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const p = photoFor(i, a.key);
         await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,
-          resolution: $("resolution").value, name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
+          resolution: resFor($("model").value), name: `photo-to-ads ${val("product")} ${a.key}`, end_frame: $("endFrame").checked });
       }
       if (voOn) {   // one short recording per line, so each can be placed with its own scene
         sound.voiceLines = voLines().map((text) => ({ text, buf: null }));
