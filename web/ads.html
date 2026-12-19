@@ -380,7 +380,7 @@ const MOTIONS = {
   // keys stay "spin"/"orbit" so saved choices and AI suggestions keep working; the moves are now
   // small (~15-20°) so the AI never has to make up the back of the product
   spin:      { label: "Gentle turn", 
-    prompt: "The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus.",
+    prompt: "The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. It turns as one solid object: everything in it and on it keeps exactly the same shape, size and place. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus.",
     end: "The camera moves a little closer during the turn and finishes on a confident front view.",
     back: "It finishes facing exactly as it started." },
   orbit:     { label: "Small camera arc", 
@@ -388,13 +388,13 @@ const MOTIONS = {
     end: "The camera pushes in during the arc, so the product fills noticeably more of the frame by the end.",
     back: "The camera then glides back to the opening view." },
   reveal:    { label: "Dramatic reveal", 
-    prompt: "The light on the product quickly falls into deep shadow in the first second, then a bright beam sweeps across and reveals it edge by edge, with glowing rim light and strong highlights. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
+    prompt: "The background quickly dims to a moody half-light in the first second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
     end: "It ends on the product fully lit and filling noticeably more of the frame.",
     back: "The camera then eases back to the opening view, fully lit." },
   lifestyle: { label: "Real-life scene", 
-    prompt: "The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward with real depth. The product stays still and is the hero of the shot. Warm, natural premium commercial look.",
+    prompt: "The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward, always closer to the product and never away from it. The product stays still and is the hero of the shot. Warm, natural premium commercial look.",
     end: "The product fills noticeably more of the frame by the end.",
-    back: "The camera then eases back to the opening view." },
+    back: "Only in the last second does the camera ease back to the opening view." },
   closeup:   { label: "Close-up details", 
     prompt: "The camera moves in close to the product from the first second, then glides slowly across its surface, showing its texture and fine details in crisp macro focus with a soft, shallow background. Light glints along the surface as the camera passes. Premium commercial look.",
     end: "It ends on a sharp, beautiful close-up.",
@@ -446,6 +446,8 @@ const MOTIONS = {
     end: "It ends floating at a stylish angle with the whole page readable.",
     back: "It then turns back to face the camera, as in the opening view." },
 };
+// clips came back still for up to half a second at the start and a full second at the end
+const PACE = " Start moving on the very first frame and keep moving until the very last one, with no pause at either end.";
 const kindOf = (k) => MOTIONS[k]?.kind || "product";
 const COLORS = { Yellow: "#ffd60a", Pink: "#ff4fa3", Lime: "#a3ff12", Cyan: "#22d3ee", Orange: "#ff8a00", White: "#ffffff" };
 let VM = {};   // video models: prices and what each one can make (from /api/models)
@@ -1229,7 +1231,7 @@ async function generate(demo) {
       }
       for (const [i, a] of angles.entries()) {
         const loop = $("endFrame").checked && !!VM[$("model").value]?.loops;
-        let prompt = `${a.prompt} ${loop ? a.back : a.end}` + KINDS[KIND].keep;
+        let prompt = `${a.prompt} ${loop ? a.back : a.end}` + PACE + KINDS[KIND].keep;
         if (action) prompt = action.replace(/\.$/, "") + ". " + prompt;
         const p = photoFor(i, a.key);
         await start("scene", `Scene · ${a.label}${photos.length > 1 ? ` (photo ${p + 1})` : ""}`, { file_path: filePaths[p], prompt, seconds: SECONDS, model: $("model").value,

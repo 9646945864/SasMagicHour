@@ -134,7 +134,7 @@ tr:last-child td{border-bottom:0}
         <div><label for="secs"><b>Length</b></label>
           <select id="secs"><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option></select></div>
       </div>
-      <label class="check"><input type="checkbox" id="endFrame"> <span>End each clip on your photo too <span class="muted small">(leave off for a fair test: most models barely move when the first and last picture are the same)</span></span></label>
+      <label class="check"><input type="checkbox" id="endFrame" autocomplete="off"> <span>End each clip on your photo too <span class="muted small">(leave off for a fair test: most models barely move when the first and last picture are the same)</span></span></label>
 
       <label><b>Models</b> <span class="small" id="modelHint"></span></label>
       <div class="models" id="models"></div>
@@ -189,12 +189,22 @@ const $ = (id) => document.getElementById(id);
 const STORE = "adlab.arena.v1";
 const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. No added text.";
 // the same moves as Photo to Ads, so a winner here behaves the same there
-const SHOTS = {
-  "Hero push-in": "Smooth, continuous camera push-in toward the product: clearly visible movement from the first second. The product stays still and sharp. Soft studio lighting, clean premium commercial look. The product fills noticeably more of the frame by the end.",
-  "Gentle turn": "The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus. The camera moves a little closer during the turn and finishes on a confident front view.",
-  "Lifestyle": "The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward with real depth. The product stays still and is the hero of the shot. Warm, natural premium commercial look. The product fills noticeably more of the frame by the end.",
-  "Light reveal": "The light on the product quickly falls into deep shadow in the first second, then a bright beam sweeps across and reveals it edge by edge, with glowing rim light and strong highlights. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look. It ends on the product fully lit and filling noticeably more of the frame.",
+const SHOTS = {   // [the move, how it ends, how it ends when the last picture is the photo again]
+  "Hero push-in": ["Smooth, continuous camera push-in toward the product: clearly visible movement from the first second. The product stays still and sharp. Soft studio lighting, clean premium commercial look.",
+    "The product fills noticeably more of the frame by the end.",
+    "The camera then eases back to the opening view."],
+  "Gentle turn": ["The product turns smoothly on the spot, about 15 degrees to one side and then back, as if on a slow turntable: clearly visible movement from the first second, with its front facing the camera the whole time. It turns as one solid object: everything in it and on it keeps exactly the same shape, size and place. Bright studio highlights sweep across its surface as it turns. Clean premium commercial look, sharp focus.",
+    "The camera moves a little closer during the turn and finishes on a confident front view.",
+    "It finishes facing exactly as it started."],
+  "Lifestyle": ["The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward, always closer to the product and never away from it. The product stays still and is the hero of the shot. Warm, natural premium commercial look.",
+    "The product fills noticeably more of the frame by the end.",
+    "Only in the last second does the camera ease back to the opening view."],
+  "Light reveal": ["The background quickly dims to a moody half-light in the first second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
+    "It ends on the product fully lit and filling noticeably more of the frame.",
+    "The camera then eases back to the opening view, fully lit."],
 };
+const PACE = " Start moving on the very first frame and keep moving until the very last one, with no pause at either end.";
+const shotText = (name) => SHOTS[name][0] + " " + SHOTS[name][$("endFrame").checked ? 2 : 1];
 let MODELS = {}, photo = null, busy = false, metric = "price", run = null;
 let sel = new Set(["ltx-2.5", "minimax-h3", "kling-3.0", "veo3.1-lite"]);
 let hist = load();
@@ -219,7 +229,7 @@ function renderShots() {
   for (const name of [...Object.keys(SHOTS), "Custom"]) {
     const b = el("button", "chip", name); b.type = "button";
     b.setAttribute("aria-pressed", String(name === $("prompt").dataset.shot));
-    b.onclick = () => { if (name !== "Custom") $("prompt").value = SHOTS[name]; else $("prompt").focus(); $("prompt").dataset.shot = name; renderShots(); };
+    b.onclick = () => { if (name !== "Custom") $("prompt").value = shotText(name); else $("prompt").focus(); $("prompt").dataset.shot = name; renderShots(); };
     box.appendChild(b);
   }
 }
@@ -467,7 +477,7 @@ $("go").onclick = async () => {
     say(`Sent to ${items.length} model${items.length > 1 ? "s" : ""}. Clips usually take under a minute; some models take several.`);
     await Promise.all(items.map(async (x) => {   // every model at the same moment, so speeds are comparable
       try {
-        const j = await api("/api/create", { method: "POST", body: JSON.stringify({ file_path, prompt: $("prompt").value.trim() + ($("endFrame").checked ? " Finish by returning smoothly to the opening view." : "") + KEEP,
+        const j = await api("/api/create", { method: "POST", body: JSON.stringify({ file_path, prompt: $("prompt").value.trim() + ($("endFrame").checked && !SHOTS[$("prompt").dataset.shot] ? " Finish by returning smoothly to the opening view." : "") + PACE + KEEP,
           seconds: want(), model: x.model, resolution: res(), end_frame: $("endFrame").checked, name: `model arena ${x.model}` }) });
         Object.assign(x, { id: j.id, credits: j.credits_charged, seconds: j.seconds || x.seconds, t0: Date.now(), status: "rendering" });
       } catch (e) { Object.assign(x, { status: "failed", error: e.message, final: true, endT: Date.now() }); }
@@ -499,7 +509,9 @@ window.addEventListener("focus", () => { if (!busy) document.title = "Model Aren
 
 // ---------- start
 const checkAccount = AdLabAccount.watch($("key"), $("acct"), () => renderModels());
-$("prompt").value = SHOTS["Hero push-in"]; $("prompt").dataset.shot = "Hero push-in";
+$("endFrame").checked = false;   // browsers restore old ticks on refresh, which quietly spoiled a whole test
+$("prompt").value = shotText("Hero push-in"); $("prompt").dataset.shot = "Hero push-in";
+$("endFrame").onchange = () => { const s = $("prompt").dataset.shot; if (SHOTS[s]) $("prompt").value = shotText(s); };
 $("prompt").addEventListener("input", () => { $("prompt").dataset.shot = "Custom"; renderShots(); });
 renderShots();
 fetch("/api/models").then((r) => r.json()).then((d) => { MODELS = d.models; renderModels(); drawChart(); drawBoard(); })
