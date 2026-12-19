@@ -113,6 +113,8 @@ On Windows PowerShell, use `$env:MH_MOCK=1; node dev.mjs` for mock mode.
 | `api/_mh.js` | shared Magic Hour helpers and error messages |
 | `api/_models.js` | every video model's credit rates, allowed lengths and end-frame support |
 | `api/models.js` | serves that model list to the pages |
+| `api/account.js` | the pasted key's plan and credits (never the email), so the pages can say what it can run |
+| `account.js` | shows that on both pages and works out which models are blocked |
 | `api/upload.js` | uploads the photo to Magic Hour |
 | `api/create.js` | starts one Magic Hour job: image-to-video scene, AI Image Editor (presenter photo), AI UGC Ad (talking presenter), AI Voice Generator (voiceover), or AI Music Generator |
 | `api/status.js` | checks a video, image or audio job and returns the download URL |

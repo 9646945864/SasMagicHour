@@ -69,6 +69,10 @@
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .screen{aspect-ratio:9/16;background:#050507;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:12px;position:relative}
+#acct{font-size:14px;margin-top:8px;color:var(--muted)}
+#acct:empty{display:none}
+#acct[data-kind=ok]{color:var(--ok)}
+#acct[data-kind=bad]{color:var(--err)}
 .screen.bad{color:var(--err);overflow-wrap:anywhere}
 .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .card .body{padding:12px 14px 14px;display:grid;gap:8px}
@@ -140,7 +144,8 @@ tr:last-child td{border-bottom:0}
         <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
         <button type="button" class="btn-ghost" id="showkey">Show</button>
       </div>
-      <div class="muted small">Used only to send this test to Magic Hour; never saved. <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get a key</a>. Results stay in this browser.</div>
+      <div id="acct" role="status"></div>
+      <div class="muted small">Used only to check your plan and send this test to Magic Hour; never saved. <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get a key</a>. Results stay in this browser.</div>
       <button class="btn-primary go" id="go">Run the test</button>
       <div id="msg" role="status"></div>
     </section>
@@ -175,6 +180,7 @@ tr:last-child td{border-bottom:0}
 
 <footer class="foot"><div class="wrap"><span>Built with the Magic Hour API. Not affiliated with Magic Hour.</span><span>Your key and photos are only sent to Magic Hour, for your test.</span></div></footer>
 
+<script src="/account.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -214,19 +220,20 @@ function renderShots() {
     box.appendChild(b);
   }
 }
+const NOTE = $("totalNote").textContent;
 function renderModels() {
   const box = $("models"); box.innerHTML = "";
   let total = 0, n = 0;
   for (const [id, m] of Object.entries(MODELS)) {
-    const c = est(id), on = sel.has(id) && c != null;
-    const row = el("label", "m" + (c == null ? " off" : ""));
-    const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.disabled = c == null;
+    const c = est(id), why = c == null ? "" : AdLabAccount.blocked(m, res()), no = c == null || !!why, on = sel.has(id) && !no;
+    const row = el("label", "m" + (no ? " off" : ""));
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.disabled = no;
     cb.onchange = () => { cb.checked ? sel.add(id) : sel.delete(id); renderModels(); drawChart(); };
     const mid = el("span"); const b = el("b", "", m.name); mid.append(b);
     if (m.free) { const t = el("span", "tag", "any plan"); t.title = "Works on every Magic Hour plan, including the free plan (at 480p). It still uses credits."; b.append(t); }
     else { const t = el("span", "tag paid", "paid plan"); t.title = "Magic Hour only runs this model on paid plans."; b.append(t); }
     const sec = c == null ? "" : fit(id, want());
-    mid.append(el("small", "", m.note + (sec && sec !== want() ? ` · runs ${sec} s` : "")));
+    mid.append(el("small", "", m.note + (sec && sec !== want() ? ` · runs ${sec} s` : "") + (why ? ` · ${why}` : "")));
     const cost = el("span", "cost", c == null ? "–" : c.toLocaleString());
     cost.append(el("small", "", c == null ? ` no ${res()}` : " cr"));
     row.append(cb, mid, cost); box.appendChild(row);
@@ -235,7 +242,10 @@ function renderModels() {
   $("total").textContent = `${total.toLocaleString()} credits`;
   const skipped = [...sel].filter((id) => MODELS[id] && est(id) == null).map((id) => MODELS[id].name);
   $("modelHint").textContent = `${n} picked` + (skipped.length ? `. Not at ${res()}: ${skipped.join(", ")}. Pick 720p to include them.` : "");
-  $("go").textContent = n ? `Run the test on ${n} model${n > 1 ? "s" : ""}` : "Pick at least one model";
+  const low = AdLabAccount.short(total);
+  $("totalNote").textContent = low ? low + " Some models would be refused: pick fewer, or a lower resolution." : NOTE;
+  $("totalNote").style.color = low ? "var(--err)" : "";
+  $("go").textContent = n ? `Run the test on ${n} model${n > 1 ? "s" : ""}` : AdLabAccount.info?.tier === "free" && res() !== "480p" ? "Switch to 480p for the free plan" : "Pick at least one model";
   $("go").disabled = busy || !n;
 }
 ["res", "secs"].forEach((id) => $(id).addEventListener("change", () => { renderModels(); drawChart(); }));
@@ -411,12 +421,15 @@ function persist() { if (!run) return; run.saved.results = run.items.filter((x) 
 
 $("go").onclick = async () => {
   if (busy) return;
-  const models = [...sel].filter((id) => MODELS[id] && est(id) != null);
+  const models = [...sel].filter((id) => MODELS[id] && est(id) != null && !AdLabAccount.blocked(MODELS[id], res()));
+  if (!models.length) return say("Pick at least one model your plan can run.", true);
   if (!photo) return say("Add a product photo first.", true);
   if (!$("prompt").value.trim()) return say("Write a prompt or pick a shot.", true);
   if ($("key").value.trim().length < 10) return say("Paste your Magic Hour API key first.", true);
   const total = models.reduce((s, id) => s + est(id), 0);
-  if (total > 1500 && !confirm(`This test costs about ${total.toLocaleString()} credits. Run it?`)) return;
+  const low = AdLabAccount.short(total);
+  if (low && !confirm(low + " Magic Hour will refuse the models that don't fit. Run it anyway?")) return;
+  if (!low && total > 1500 && !confirm(`This test costs about ${total.toLocaleString()} credits. Run it?`)) return;
   busy = true; renderModels(); say("Uploading your photo…");
   let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
   const items = models.map((model) => ({ model, status: "queued", ratings: {}, credits: 0, seconds: fit(model, want()) }));
@@ -454,12 +467,13 @@ $("go").onclick = async () => {
     say(`Done: ${items.filter((x) => x.status === "complete").length} of ${items.length} clips, ${spent.toLocaleString()} credits. Rate each clip to fill in the leaderboard.`);
     document.title = "Ready · Model Arena";
   } catch (e) { say(e.message, true); }
-  finally { clearInterval(tick); busy = false; renderModels(); try { await wake?.release(); } catch {} }
+  finally { clearInterval(tick); busy = false; renderModels(); checkAccount(); try { await wake?.release(); } catch {} }
 };
 $("playAll").onclick = () => document.querySelectorAll("#cards video").forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); });
 window.addEventListener("focus", () => { if (!busy) document.title = "Model Arena"; });
 
 // ---------- start
+const checkAccount = AdLabAccount.watch($("key"), $("acct"), () => renderModels());
 $("prompt").value = SHOTS["Hero push-in"]; $("prompt").dataset.shot = "Hero push-in";
 $("prompt").addEventListener("input", () => { $("prompt").dataset.shot = "Custom"; renderShots(); });
 renderShots();

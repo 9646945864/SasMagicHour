@@ -36,9 +36,10 @@ export async function mh(key, path, { method = "GET", body } = {}) {
     const msg = data.message || data.error?.message || data.code || `Magic Hour error ${res.status}`;
     const hint = /plan_upgrade_required|subscription_required/.test(data.code || "") ? " This model needs a paid Magic Hour plan."
       : res.status === 401 ? " Check that your API key is correct."
+      : data.code === "insufficient_credits" && data.credits_required != null ? ` It needs ${data.credits_required} credits and you have ${data.credits_available ?? 0}.`
       : res.status === 402 ? " Your Magic Hour account doesn't have enough credits (or needs a paid plan)."
       : "";
-    throw new HttpError(res.status, msg + hint);
+    throw new HttpError(res.status, (hint ? msg.replace(/[.\s]*$/, ".") : msg) + hint);
   }
   return data;
 }

@@ -40,6 +40,10 @@
   .num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-grid;place-items:center;font-size:13px;font-weight:800}
   label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
   label b{color:var(--text);font-weight:600}
+  #acct{font-size:14px;margin-top:8px;color:var(--muted)}
+  #acct:empty{display:none}
+  #acct[data-kind=ok]{color:var(--ok)}
+  #acct[data-kind=bad]{color:var(--err)}
   textarea{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;resize:vertical}
   textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
   input,select{width:100%;background:#0f0f13;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit}
@@ -319,7 +323,8 @@
         <input id="key" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
         <button class="ghost small" id="showkey" type="button">Show</button>
       </div>
-      <div class="hint">No key? <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get one at magichour.ai/developer</a>. Making ads uses your Magic Hour credits (new accounts start with a few). Your key is only used to send this request to Magic Hour. It's never saved or logged, and generation uses <b>your</b> credits.</div>
+      <div id="acct" role="status"></div>
+      <div class="hint">No key? <a href="https://magichour.ai/developer" target="_blank" rel="noopener">Get one at magichour.ai/developer</a>. Making ads uses your Magic Hour credits (new accounts start with a few). Your key is only used to check your plan and send this request to Magic Hour. It's never saved or logged, and generation uses <b>your</b> credits.</div>
       <div class="hint" id="modelNote" style="color:var(--accent)"></div>
       <div class="cost"><span>Estimated cost</span><b id="estimate">~360 credits</b></div>
       <div class="actions">
@@ -348,6 +353,7 @@
   Videos are edited in your browser. Nothing is stored on this site.
 </footer>
 
+<script src="/account.js"></script>
 <script>
 // ------------------------------------------------------------ prompts
 // What's being advertised changes the wording, the camera moves, and what the AI must keep intact.
@@ -413,12 +419,19 @@ const STYLES = {
   smooth: "Smooth: calm crossfades, full-sentence captions",
 };
 let STYLE = "punchy";
+// list price of the chosen scenes (the presenter, voice and music are extra)
+function sceneCost() {
+  const m = $("model").value;
+  return (VM[m]?.rate[resFor(m)] || 0) * sceneSeconds(m) * chosenScenes.length;
+}
 function updateEstimate() {
   const n = chosenScenes.length, m = $("model").value, r = VM[m]?.rate[resFor(m)];
   // say it out loud when a model can't make the chosen resolution, or needs a paid plan
   const notes = [m, ...($("ugcOn")?.checked ? [$("ugcModel").value] : [])].filter((x, i, a) => VM[x] && a.indexOf(x) === i).flatMap((x) => [
     resFor(x) !== $("resolution").value && `${VM[x].name} doesn't make ${$("resolution").value} video, so its clips will be ${resFor(x)}.`,
-    !VM[x].free && `${VM[x].name} needs a paid Magic Hour plan.`]).filter(Boolean);
+    AdLabAccount.info ? AdLabAccount.blocked(VM[x], resFor(x)) && `${VM[x].name}: ${AdLabAccount.blocked(VM[x], resFor(x))}.`
+      : !VM[x].free && `${VM[x].name} needs a paid Magic Hour plan.`]).filter(Boolean);
+  notes.push(...[AdLabAccount.short(sceneCost())].filter(Boolean));
   $("modelNote").textContent = notes.join(" ");
   const ugc = $("ugcOn")?.checked ? " + talking presenter (see Magic Hour pricing)" : "";
   $("estimate").textContent = !n ? "pick at least 1 scene"
@@ -443,6 +456,7 @@ function fillModels() {
   s.value = VM[keep] ? keep : "ltx-2.5";
 }
 fetch("/api/models").then((r) => r.json()).then((d) => { VM = d.models; fillModels(); updateEstimate(); }).catch(() => {});
+const checkAccount = AdLabAccount.watch($("key"), $("acct"), updateEstimate);
 
 $("showkey").onclick = () => {
   const k = $("key"); k.type = k.type === "password" ? "text" : "password";
@@ -1009,6 +1023,14 @@ function validate(needKey) {
   }
   if ($("musicSrc").value === "file" && !musicFile) return "Choose your music file, or pick another music option.";
   if (needKey && val("key").length < 10) return "Paste your Magic Hour API key (or try the free demo).";
+  if (needKey) {   // don't start something this account can't run
+    for (const x of [$("model").value, ...($("ugcOn").checked ? [$("ugcModel").value] : [])]) {
+      const why = VM[x] && AdLabAccount.blocked(VM[x], resFor(x));
+      if (why) return `${VM[x].name}: ${why}. Change it under Advanced${$("ugcOn").checked ? " or in Talking presenter" : ""}.`;
+    }
+    const low = AdLabAccount.short(sceneCost());
+    if (low) return low + " Pick fewer scenes or a cheaper model.";
+  }
   return null;
 }
 
@@ -1285,11 +1307,12 @@ async function generate(demo) {
     busy = false; $("go").disabled = $("demo").disabled = false;
     $("skipWait").style.display = "none";
     keepAwake(false); tickRows(false);
+    if (!demo) checkAccount();   // show the new balance
     finishedSignal(finishedOk);
   }
 }
 $("go").onclick = () => {
-  const m = $("model").value, cost = (VM[m]?.rate[resFor(m)] || 0) * sceneSeconds(m) * chosenScenes.length;
+  const m = $("model").value, cost = sceneCost();
   // some models cost 10x or more what the default does: check before spending that much
   if (cost > 1500 && !validate(true) && !confirm(`These scenes cost about ${cost.toLocaleString()} Magic Hour credits with ${VM[m].name}. Make the ad?`)) return;
   generate(false);

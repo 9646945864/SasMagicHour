@@ -12,7 +12,7 @@ if (MOCK) process.env.MH_BASE = `http://localhost:${PORT}/mock`;
 
 const SECURITY_HEADERS = JSON.parse(await readFile(new URL("./vercel.json", import.meta.url), "utf8")).headers[0].headers;
 const routes = {};
-for (const name of ["upload", "create", "status", "video", "suggest", "voices", "models"]) {
+for (const name of ["upload", "create", "status", "video", "suggest", "voices", "models", "account"]) {
   routes[`/api/${name}`] = await import(`./api/${name}.js`);
 }
 
@@ -62,6 +62,13 @@ async function mock(req, res, url) {
   if (url.pathname === "/mock/v1/ai-image-editor") return send({ id: newId("mockimg"), credits_charged: 50 });
   if (url.pathname === "/mock/v1/ai-voice-generator") return send({ id: newId("mockvoice"), credits_charged: 10 });
   if (url.pathname === "/mock/v1/ai-music-generator") return send({ id: newId("mockmusic"), credits_charged: 20 });
+  if (url.pathname === "/mock/v1/account") {   // the fake key picks the account: mock-free-..., mock-low-..., mock-pastdue-..., mock-bad-...
+    const k = req.headers.authorization || "", has = (w) => k.includes("mock-" + w);
+    if (has("bad")) return send({ code: "unauthorized", message: "Invalid API key" }, 401);
+    const unpaid = has("free") || has("pastdue");
+    return send({ id: "acc", email: "hidden@example.com", tier: unpaid ? "free" : "creator", credits: has("low") ? 300 : 5000, auto_reload: { status: "disabled" },
+      subscription: has("free") ? null : { name: "Creator", status: has("pastdue") ? "past_due" : "active" } });
+  }
   if (url.pathname === "/mock/v1/voices")
     return send({ voices: [
       { id: "cv-0001", name: "Ashley", preview_url: `http://localhost:${PORT}/mock/voice.mp3` },
@@ -101,8 +108,8 @@ http.createServer(async (req, res) => {
     if (mod) return mod.default(req, res);   // same classic (req, res) handler Vercel runs
     // pages and files, the way Vercel serves them with cleanUrls: "/" -> index.html, "/ads" -> ads.html
     const page = url.pathname === "/" ? "index.html" : url.pathname.slice(1) + (/\.\w+$/.test(url.pathname) ? "" : ".html");
-    if (/^[\w-]+\.(html|css|svg|png|jpg|ico)$/.test(page) && existsSync(new URL("./" + page, import.meta.url))) {
-      const types = { html: "text/html; charset=utf-8", css: "text/css", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", ico: "image/x-icon" };
+    if (/^[\w-]+\.(html|css|js|svg|png|jpg|ico)$/.test(page) && existsSync(new URL("./" + page, import.meta.url))) {
+      const types = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", ico: "image/x-icon" };
       res.writeHead(200, { "content-type": types[page.split(".").pop()] });
       return res.end(await readFile(new URL("./" + page, import.meta.url)));
     }
