@@ -422,15 +422,27 @@ function updateEstimate() {
   $("modelNote").textContent = notes.join(" ");
   const ugc = $("ugcOn")?.checked ? " + talking presenter (see Magic Hour pricing)" : "";
   $("estimate").textContent = !n ? "pick at least 1 scene"
-    : (r ? `~${r * SECONDS * n} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing") + ugc;
+    : (r ? `~${(r * sceneSeconds(m) * n).toLocaleString()} credits (${n} scene${n > 1 ? "s" : ""})` : "see Magic Hour pricing") + ugc;
 }
 ["model", "resolution"].forEach((id) => $(id).addEventListener("change", updateEstimate));
-// the chosen resolution, or the lowest one the model makes
+// the chosen resolution, or the closest one the model makes (the next one down, else its lowest)
 function resFor(model) {
-  const want = $("resolution").value, rate = VM[model]?.rate;
-  return !rate || rate[want] ? want : Object.keys(rate)[0];
+  const want = $("resolution").value, all = Object.keys(VM[model]?.rate || {});
+  return !all.length || all.includes(want) ? want : all.filter((r) => parseInt(r) < parseInt(want)).at(-1) || all[0];
 }
-fetch("/api/models").then((r) => r.json()).then((d) => { VM = d.models; updateEstimate(); }).catch(() => {});
+// the length the server will use for a scene: the closest one the model allows (Veo makes 4 s, not 5 s)
+function sceneSeconds(model) {
+  const d = VM[model]?.dur;
+  if (!d) return SECONDS;
+  return Array.isArray(d) ? d.reduce((b, v) => (Math.abs(v - SECONDS) < Math.abs(b - SECONDS) ? v : b), d[0]) : Math.min(Math.max(SECONDS, d.min), d.max);
+}
+// offer every model the site knows, not just the few written into the page
+function fillModels() {
+  const s = $("model"), keep = s.value; s.innerHTML = "";
+  for (const [id, m] of Object.entries(VM)) s.add(new Option(`${m.name} (${m.note}${m.free ? "" : ", paid plan"})`, id));
+  s.value = VM[keep] ? keep : "ltx-2.5";
+}
+fetch("/api/models").then((r) => r.json()).then((d) => { VM = d.models; fillModels(); updateEstimate(); }).catch(() => {});
 
 $("showkey").onclick = () => {
   const k = $("key"); k.type = k.type === "password" ? "text" : "password";
@@ -1276,7 +1288,12 @@ async function generate(demo) {
     finishedSignal(finishedOk);
   }
 }
-$("go").onclick = () => generate(false);
+$("go").onclick = () => {
+  const m = $("model").value, cost = (VM[m]?.rate[resFor(m)] || 0) * sceneSeconds(m) * chosenScenes.length;
+  // some models cost 10x or more what the default does: check before spending that much
+  if (cost > 1500 && !validate(true) && !confirm(`These scenes cost about ${cost.toLocaleString()} Magic Hour credits with ${VM[m].name}. Make the ad?`)) return;
+  generate(false);
+};
 $("demo").onclick = () => generate(true);
 
 // ------------------------------------------------------------ editor (canvas)

@@ -13,8 +13,11 @@ const RESOLUTIONS = new Set(["360p", "480p", "720p", "1080p"]);
 // Talking clips: Veo only makes these lengths. Round up, so the last words aren't cut off.
 const UGC_LENGTHS = { "veo3.1": [4, 6, 8, 15] };
 const ugcSeconds = (model, want) => UGC_LENGTHS[model]?.find((s) => s >= want) ?? want;
-// the resolution asked for, or the lowest one this model makes (Kling 3.0 and Veo 3.1 start at 720p)
-const resFor = (model, want) => (VIDEO_MODELS[model].rate[want] ? want : Object.keys(VIDEO_MODELS[model].rate)[0]);
+// the resolution asked for, or the closest one this model makes (Kling 3.0 and Veo 3.1 start at 720p)
+const resFor = (model, want) => {
+  const all = Object.keys(VIDEO_MODELS[model].rate);   // lowest first
+  return all.includes(want) ? want : all.filter((r) => parseInt(r) < parseInt(want)).at(-1) || all[0];
+};
 const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
 // The UGC endpoint needs a stored image. A finished Image Editor result is a Magic Hour
