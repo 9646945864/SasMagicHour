@@ -77,6 +77,7 @@
 .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .card .body{padding:12px 14px 14px;display:grid;gap:8px}
 .card h3{font-size:17px}
+.card .save{width:100%;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--muted)}
 .stats b{display:block;color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
 .state{font-size:13px;color:var(--muted)}
@@ -373,15 +374,35 @@ const toB64 = (b) => new Promise((ok) => { const f = new FileReader(); f.onload 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CRIT = [["acc", "Product accuracy"], ["motion", "Motion"], ["ad", "Ad-ready"]];
+// Saves a finished clip to the device. Straight from Magic Hour when the browser may read it, else through
+// this site. If neither works, the button becomes a link that opens the clip on its own.
+async function saveClip(x, btn) {
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    let blob;
+    for (const u of [x.url, "/api/video?url=" + encodeURIComponent(x.url)]) {
+      try { const r = await fetch(u); if (r.ok) { blob = await r.blob(); break; } } catch {}
+    }
+    if (!blob?.size) throw new Error("no file");
+    const a = el("a"); a.href = URL.createObjectURL(blob);
+    a.download = `${x.model.replace(/[^a-z0-9.]+/gi, "-")}-clip.${/webm/.test(blob.type) ? "webm" : "mp4"}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    btn.textContent = "Save again"; btn.disabled = false;
+  } catch {
+    const a = el("a", "btn btn-ghost save", "Open video to save it"); a.href = x.url; a.target = "_blank"; a.rel = "noopener";
+    btn.replaceWith(a);
+  }
+}
 function card(x) {
   const c = el("article", "card"), scr = el("div", "screen", "Waiting…"), body = el("div", "body");
   body.append(el("h3", "", MODELS[x.model].name));
   const st = el("div", "stats");
   const cell = (label) => { const d = el("div", "", label); const b = el("b", "", "–"); d.prepend(b); st.appendChild(d); return b; };
   const cCost = cell("credits"), cTime = cell("time"), cLen = cell("length");
-  const state = el("div", "state", "queued"), ver = el("span", "verdict v-none", "Not rated"), rate = el("div");
-  body.append(st, state, rate, ver); c.append(scr, body);
-  x.ui = { scr, cCost, cTime, cLen, state, ver, rate };
+  const state = el("div", "state", "queued"), ver = el("span", "verdict v-none", "Not rated"), rate = el("div"), saveBox = el("div");
+  body.append(st, state, saveBox, rate, ver); c.append(scr, body);
+  x.ui = { scr, cCost, cTime, cLen, state, ver, rate, saveBox };
   return c;
 }
 function paint(x) {
@@ -398,6 +419,8 @@ function paint(x) {
   if (x.status === "complete" && x.url && !u.scr.querySelector("video")) {
     u.scr.textContent = ""; const v = el("video"); v.src = x.url; v.muted = true; v.loop = true; v.playsInline = true; v.controls = true; v.preload = "auto";
     u.scr.appendChild(v); v.play().catch(() => {});
+    const b = el("button", "btn-ghost save", "Save video"); b.type = "button"; b.setAttribute("aria-label", `Save the ${MODELS[x.model].name} video`);
+    b.onclick = () => { b.removeAttribute("aria-label"); saveClip(x, b); }; u.saveBox.replaceChildren(b);
     u.rate.innerHTML = "";
     for (const [k, label] of CRIT) {
       const row = el("div", "rate"); row.appendChild(el("span", "", label));
@@ -464,7 +487,7 @@ $("go").onclick = async () => {
     items.filter((x) => !x.final).forEach((x) => Object.assign(x, { status: "error", error: "timed out", final: true, endT: Date.now() }));
     persist();
     const spent = items.reduce((s, x) => s + (x.status === "complete" ? x.credits : 0), 0);
-    say(`Done: ${items.filter((x) => x.status === "complete").length} of ${items.length} clips, ${spent.toLocaleString()} credits. Rate each clip to fill in the leaderboard.`);
+    say(`Done: ${items.filter((x) => x.status === "complete").length} of ${items.length} clips, ${spent.toLocaleString()} credits. Rate each clip to fill in the leaderboard, and save the ones you like: they leave this page when you close or refresh it.`);
     document.title = "Ready · Model Arena";
   } catch (e) { say(e.message, true); }
   finally { clearInterval(tick); busy = false; renderModels(); checkAccount(); try { await wake?.release(); } catch {} }

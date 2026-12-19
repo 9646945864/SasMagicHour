@@ -16,7 +16,7 @@ Pick up to all 15 Magic Hour image-to-video models, a shot (or your own prompt),
 - **Speed:** time from sending to a finished clip, including Magic Hour's queue.
 - **Quality:** you rate each clip 1 to 5 for product accuracy, motion and how ready it is to use as an ad. Average 4 or more is **Good for ads**, 3 to 3.9 **Usable**, under 3 **Not good**; a model that fails half its clips or more is **Unreliable**.
 
-Results are kept in the browser (localStorage), never on the server, and can be downloaded as CSV. Model prices and limits live in `api/_models.js`; update it when Magic Hour changes them.
+Results are kept in the browser (localStorage), never on the server, and can be downloaded as CSV. Clips are not kept: use **Save video** under a clip before leaving the page. Model prices and limits live in `api/_models.js`; update it when Magic Hour changes them.
 
 ## Photo to Ads
 
