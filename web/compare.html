@@ -187,7 +187,7 @@ tr:last-child td{border-bottom:0}
 {
 const $ = (id) => document.getElementById(id);
 const STORE = "adlab.arena.v1";
-const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. No added text.";
+const KEEP = " Keep the product's shape, colors, logo and materials exactly as in the photo; never show or invent sides that aren't visible. Add nothing that isn't in the photo, such as pouring liquid, splashes, hands or extra objects, unless this prompt asks for it. No added text.";
 // the same moves as Photo to Ads, so a winner here behaves the same there
 const SHOTS = {   // [the move, how it ends, how it ends when the last picture is the photo again]
   "Hero push-in": ["Smooth, continuous camera push-in toward the product: clearly visible movement from the first second. The product stays still and sharp. Soft studio lighting, clean premium commercial look.",
@@ -199,7 +199,7 @@ const SHOTS = {   // [the move, how it ends, how it ends when the last picture i
   "Lifestyle": ["The photo's own setting comes to life around the product: warm sunlight and soft shadows drift clearly across the scene from the first second, the background moves gently and naturally, and the camera glides forward, always closer to the product and never away from it. The product stays still and is the hero of the shot. Warm, natural premium commercial look.",
     "The product fills noticeably more of the frame by the end.",
     "Only in the last second does the camera ease back to the opening view."],
-  "Light reveal": ["The background quickly dims to a moody half-light in the first second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
+  "Light reveal": ["The background dims to a moody half-light for about one second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black, and the whole scene is bright again by the middle of the clip. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
     "It ends on the product fully lit and filling noticeably more of the frame.",
     "The camera then eases back to the opening view, fully lit."],
 };

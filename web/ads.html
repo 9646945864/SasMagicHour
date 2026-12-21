@@ -362,7 +362,7 @@ const KINDS = {
     hint: "Any photo works (JPG, PNG, WEBP, iPhone photos…). Product centered, plain background looks best.",
     featurePh: "keeps coffee hot for 3 hours", actionPh: "the sneaker slowly spins and laces flutter", cta: "Shop now",
     // one photo only shows one side: big turns make the AI invent the back (and it gets it wrong)
-    keep: " Keep the product's shape, colors, logo and materials exactly as in the photo. Keep the side shown in the photo facing the camera; never show or invent the back or sides that aren't visible in the photo. No added text." },
+    keep: " Keep the product's shape, colors, logo and materials exactly as in the photo. Keep the side shown in the photo facing the camera; never show or invent the back or sides that aren't visible in the photo. Add nothing that isn't in the photo, such as pouring liquid, splashes, hands or extra objects, unless this prompt asks for it. No added text." },
   service: { name: "Business or service name", namePh: "Sparkle Home Cleaning", title: "Drop a photo of your work",
     hint: "Your work, your team, or a before/after shot. Bright, real photos look best.",
     featurePh: "same-day deep cleaning", actionPh: "the cleaner wipes the counter and it shines", cta: "Book now",
@@ -388,7 +388,7 @@ const MOTIONS = {
     end: "The camera pushes in during the arc, so the product fills noticeably more of the frame by the end.",
     back: "The camera then glides back to the opening view." },
   reveal:    { label: "Dramatic reveal", 
-    prompt: "The background quickly dims to a moody half-light in the first second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
+    prompt: "The background dims to a moody half-light for about one second while the product stays clearly visible, then a bright beam of light sweeps across it from left to right, lighting it up edge by edge with glowing rim light and strong highlights. The picture never goes black, and the whole scene is bright again by the middle of the clip. The camera moves in smoothly the whole time. Cinematic, high-contrast commercial look.",
     end: "It ends on the product fully lit and filling noticeably more of the frame.",
     back: "The camera then eases back to the opening view, fully lit." },
   lifestyle: { label: "Real-life scene", 
@@ -1286,6 +1286,8 @@ async function generate(demo) {
               catch (e) { j.row(e.message, "err"); }
             } else {
               j.row("downloading…"); j.clip = await loadVideo(s.url, j.kind === "ugc");
+              // a clip told to end on the photo holds still for about its last second (seen in real LTX 2.5 clips): leave that out
+              if (j.kind === "scene" && j.end_frame) j.clip.dur = Math.max(2, j.clip.dur - 0.9);
               j.row(`done · ${j.credits} credits`, "ok");
             }
           } else if (s.status === "error" || s.status === "canceled") {
